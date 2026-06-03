@@ -1,0 +1,355 @@
+/* ============================================================
+   admin/src/app/globals.css  —  Surmuk Admin Dashboard
+   
+   Dark admin theme with blue-purple accent (#7C3AED)
+   Typography: Outfit (sans)
+   ============================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500;600;700&display=swap');
+
+@import "tailwindcss";
+
+/* ── Custom Properties ──────────────────────────────────────────────────────── */
+:root {
+  /* Admin accent (purple) */
+  --accent:         #7C3AED;
+  --accent-light:   #9D65F5;
+  --accent-dark:    #5B21B6;
+  --accent-subtle:  rgba(124, 58, 237, 0.12);
+  --accent-border:  rgba(124, 58, 237, 0.3);
+
+  /* Backgrounds */
+  --bg-sidebar:     #0D1117;
+  --bg-primary:     #0D1117;
+  --bg-secondary:   #111827;
+  --bg-card:        #161B22;
+  --bg-elevated:    #1C2333;
+  --bg-input:       #1C2333;
+
+  /* Text */
+  --text-primary:   #E6EDF3;
+  --text-secondary: #8B949E;
+  --text-muted:     #6E7681;
+
+  /* Borders */
+  --border:         rgba(255,255,255,0.08);
+  --border-strong:  rgba(255,255,255,0.15);
+
+  /* Status colors */
+  --status-pending:   #F59E0B;
+  --status-confirmed: #3B82F6;
+  --status-shipped:   #8B5CF6;
+  --status-delivered: #10B981;
+  --status-cancelled: #EF4444;
+  --status-paid:      #10B981;
+  --status-failed:    #EF4444;
+
+  /* Shadows */
+  --shadow-sm:      0 1px 3px rgba(0,0,0,0.4);
+  --shadow-md:      0 4px 16px rgba(0,0,0,0.5);
+  --shadow-lg:      0 8px 40px rgba(0,0,0,0.6);
+  --shadow-accent:  0 4px 20px rgba(124,58,237,0.25);
+}
+
+/* ── Base Reset ─────────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'Outfit', system-ui, sans-serif;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  line-height: 1.6;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ── Custom Scrollbar ───────────────────────────────────────────────────────── */
+::-webkit-scrollbar              { width: 5px; height: 5px; }
+::-webkit-scrollbar-track        { background: var(--bg-primary); }
+::-webkit-scrollbar-thumb        { background: #30363D; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover  { background: #484F58; }
+
+/* ── Selection ──────────────────────────────────────────────────────────────── */
+::selection { background: rgba(124,58,237,0.3); color: #E6EDF3; }
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   Admin Utility Classes
+   ══════════════════════════════════════════════════════════════════════════════ */
+
+/* ── Admin card ─────────────────────────────────────────────────────────────── */
+.admin-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1.5rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.admin-card:hover {
+  border-color: var(--border-strong);
+}
+
+/* ── Admin stat card ────────────────────────────────────────────────────────── */
+.stat-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1.5rem;
+  position: relative;
+  overflow: hidden;
+  transition: all 0.3s ease;
+}
+.stat-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent) 0%, var(--accent-light) 100%);
+}
+.stat-card:hover {
+  border-color: var(--accent-border);
+  box-shadow: var(--shadow-accent);
+  transform: translateY(-2px);
+}
+
+/* ── Admin button (primary) ─────────────────────────────────────────────────── */
+.admin-btn {
+  font-family: 'Outfit', sans-serif;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  padding: 0.6rem 1.25rem;
+  border-radius: 6px;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+
+.admin-btn-primary {
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%);
+  color: #fff;
+}
+.admin-btn-primary:hover {
+  box-shadow: var(--shadow-accent);
+  transform: translateY(-1px);
+  filter: brightness(1.1);
+}
+
+.admin-btn-secondary {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+}
+.admin-btn-secondary:hover {
+  border-color: var(--accent-border);
+  color: var(--accent-light);
+}
+
+.admin-btn-danger {
+  background: rgba(239,68,68,0.1);
+  color: #EF4444;
+  border: 1px solid rgba(239,68,68,0.3);
+}
+.admin-btn-danger:hover {
+  background: rgba(239,68,68,0.2);
+}
+
+/* ── Admin input ────────────────────────────────────────────────────────────── */
+.admin-input {
+  font-family: 'Outfit', sans-serif;
+  font-size: 0.875rem;
+  background: var(--bg-input);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  padding: 0.625rem 0.875rem;
+  border-radius: 6px;
+  width: 100%;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.admin-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(124,58,237,0.15);
+}
+.admin-input::placeholder {
+  color: var(--text-muted);
+}
+
+.admin-select {
+  font-family: 'Outfit', sans-serif;
+  font-size: 0.875rem;
+  background: var(--bg-input);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  padding: 0.625rem 0.875rem;
+  border-radius: 6px;
+  width: 100%;
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238B949E' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  padding-right: 2.5rem;
+}
+.admin-select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(124,58,237,0.15);
+}
+.admin-select option {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+/* ── Status badges ──────────────────────────────────────────────────────────── */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.65rem;
+  border-radius: 20px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.badge-pending   { background: rgba(245,158,11,0.12);  color: var(--status-pending);   border: 1px solid rgba(245,158,11,0.25); }
+.badge-confirmed { background: rgba(59,130,246,0.12);  color: var(--status-confirmed); border: 1px solid rgba(59,130,246,0.25); }
+.badge-shipped   { background: rgba(139,92,246,0.12);  color: var(--status-shipped);   border: 1px solid rgba(139,92,246,0.25); }
+.badge-delivered { background: rgba(16,185,129,0.12);  color: var(--status-delivered); border: 1px solid rgba(16,185,129,0.25); }
+.badge-cancelled { background: rgba(239,68,68,0.12);   color: var(--status-cancelled); border: 1px solid rgba(239,68,68,0.25); }
+.badge-paid      { background: rgba(16,185,129,0.12);  color: var(--status-paid);      border: 1px solid rgba(16,185,129,0.25); }
+.badge-failed    { background: rgba(239,68,68,0.12);   color: var(--status-failed);    border: 1px solid rgba(239,68,68,0.25); }
+.badge-active    { background: rgba(16,185,129,0.12);  color: #10B981;                 border: 1px solid rgba(16,185,129,0.25); }
+.badge-inactive  { background: rgba(107,114,128,0.12); color: #6B7280;                 border: 1px solid rgba(107,114,128,0.25); }
+
+/* ── Table ──────────────────────────────────────────────────────────────────── */
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+.admin-table th {
+  text-align: left;
+  padding: 0.75rem 1rem;
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--border-strong);
+  white-space: nowrap;
+}
+.admin-table td {
+  padding: 0.875rem 1rem;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-primary);
+  vertical-align: middle;
+}
+.admin-table tr:hover td {
+  background: rgba(255,255,255,0.02);
+}
+.admin-table tr:last-child td {
+  border-bottom: none;
+}
+
+/* ── Modal overlay ──────────────────────────────────────────────────────────── */
+.admin-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.7);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 1rem;
+}
+
+.admin-modal {
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  width: 100%;
+  max-width: 600px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: var(--shadow-lg);
+  animation: modalSlideIn 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+@keyframes modalSlideIn {
+  from { opacity: 0; transform: scale(0.9) translateY(-20px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+/* ── Loading shimmer ────────────────────────────────────────────────────────── */
+@keyframes shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.skeleton {
+  background: linear-gradient(90deg, var(--bg-card) 25%, var(--bg-elevated) 50%, var(--bg-card) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+  border-radius: 4px;
+}
+
+/* ── Animations ─────────────────────────────────────────────────────────────── */
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.animate-in { animation: fadeInUp 0.4s ease forwards; }
+.fade-in    { animation: fadeIn 0.3s ease forwards; }
+
+/* ── Sidebar nav active ─────────────────────────────────────────────────────── */
+.nav-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.625rem 0.875rem;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  text-decoration: none;
+  transition: all 0.2s ease;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+.nav-link:hover {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  border-color: var(--border);
+}
+.nav-link.active {
+  background: var(--accent-subtle);
+  color: var(--accent-light);
+  border-color: var(--accent-border);
+}
+.nav-link.active svg {
+  color: var(--accent-light);
+}
+
+/* ── Misc ───────────────────────────────────────────────────────────────────── */
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.text-accent { color: var(--accent-light); }
+.bg-accent   { background: var(--accent); }

@@ -1,0 +1,379 @@
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,500&family=Outfit:wght@300;400;500;600;700&display=swap');
+@import "tailwindcss";
+
+/* ============================================================
+   globals.css  —  Surmuk Storefront Design System
+   
+   Theme: High-Fashion Luxury Editorial (Zara & Myntra Luxe Aesthetic)
+   Typography: Cormorant Garamond (Headings) + Outfit (Sans-Serif Body)
+   ============================================================ */
+
+/* ── Custom Properties ────────────────────────────────────────────────────── */
+:root {
+  /* Alabaster & Pure Silk Canvas (No technical grids) */
+  --bg-primary:     #FAF9F6; /* Solid warm-white Alabaster */
+  --bg-secondary:   #F4F0E8; /* Soft Silk Champagne Cream */
+  --bg-card:        #FFFFFF; /* Pure White for products */
+  --bg-elevated:    #FCFCFB;
+
+  /* Luxury Accent Palette */
+  --burgundy:       #7D1226; /* Rich Velvet Burgundy */
+  --burgundy-light: #961F36;
+  --burgundy-dark:  #5C091A;
+  
+  --gold:           #C5A880; /* Muted Champagne Gold */
+  --gold-light:     #DFCEB6;
+  --gold-dark:      #9B7E58;
+
+  --rose-gold:      #B76E79; /* Rich Premium Rose Gold */
+  --rose-gold-light:#F7D6D9;
+  --rose-gold-dark: #8B4953;
+  --blush-pink:     #FFF0F2; /* Soft Accent Blush */
+
+  /* Text Color Hierarchies */
+  --text-primary:   #1A1816; /* Deep Charcoal Espresso */
+  --text-secondary: #706860; /* Warm Taupe */
+  --text-muted:     #9A938B;
+
+  /* Borders & Spacing */
+  --border:         #EAE4DC; /* Sleek Alabaster Border */
+  --border-strong:  #CFC7BC;
+
+  /* Shadows */
+  --shadow-sm:      0 2px 8px rgba(26,26,26,0.03);
+  --shadow-md:      0 12px 32px rgba(26,26,26,0.06);
+  --shadow-lg:      0 24px 64px rgba(26,26,26,0.09);
+  --shadow-gold:    0 8px 30px rgba(197,168,128,0.12);
+
+  /* Transitions */
+  --ease-smooth:    cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  --ease-bounce:    cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* ── Base Reset ───────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: 'Outfit', system-ui, sans-serif;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  line-height: 1.6;
+  min-height: 100vh;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── Custom Scrollbar ─────────────────────────────────────────────────────── */
+::-webkit-scrollbar              { width: 5px; height: 5px; }
+::-webkit-scrollbar-track        { background: var(--bg-primary); }
+::-webkit-scrollbar-thumb        { background: var(--border-strong); }
+::-webkit-scrollbar-thumb:hover  { background: var(--gold-dark); }
+
+/* ── Typography ───────────────────────────────────────────────────────────── */
+h1, h2, h3, h4, h5, h6 {
+  font-family: 'Outfit', system-ui, sans-serif;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-primary);
+}
+
+/* ── Selection ────────────────────────────────────────────────────────────── */
+::selection {
+  background: rgba(122,0,30,0.07);
+  color: var(--burgundy);
+}
+
+/* ── Utility Classes ──────────────────────────────────────────────────────── */
+@layer utilities {
+  .font-serif      { font-family: 'Cormorant Garamond', Georgia, serif; }
+  .font-sans       { font-family: 'Outfit', system-ui, sans-serif; }
+
+  .text-burgundy   { color: var(--burgundy); }
+  .text-gold       { color: var(--gold-dark); }
+  .text-rose-gold  { color: var(--rose-gold); }
+  .text-muted      { color: var(--text-muted); }
+
+  .bg-card         { background-color: var(--bg-card); }
+  .bg-elevated     { background-color: var(--bg-elevated); }
+  .bg-blush-pink   { background-color: var(--blush-pink); }
+  .bg-rose-gold    { background-color: var(--rose-gold); }
+  .border-gold     { border-color: var(--border); }
+  .border-gold-strong { border-color: var(--border-strong); }
+  .border-rose-gold{ border-color: var(--rose-gold); }
+
+  /* Gradient Text */
+  .gradient-text {
+    background: linear-gradient(135deg, var(--text-primary) 0%, var(--burgundy) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  /* Glass Card */
+  .glass {
+    background: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid var(--border);
+  }
+
+  /* Premium Buttons */
+  .btn-gold, .btn-burgundy {
+    background: var(--burgundy);
+    color: #FFFFFF;
+    font-family: 'Outfit', sans-serif;
+    font-weight: 600;
+    font-size: 0.85rem;
+    padding: 0.75rem 2rem;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.3s var(--ease-smooth);
+    box-shadow: 0 4px 12px rgba(122,0,30,0.1);
+  }
+
+  .btn-gold:hover, .btn-burgundy:hover {
+    background: var(--burgundy-light);
+    box-shadow: 0 8px 24px rgba(122,0,30,0.2);
+    transform: translateY(-1px);
+  }
+
+  .btn-outline {
+    background: transparent;
+    color: var(--text-primary);
+    font-family: 'Outfit', sans-serif;
+    font-weight: 650;
+    font-size: 0.85rem;
+    padding: 0.75rem 2rem;
+    border: 1.5px solid var(--text-primary);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.3s var(--ease-smooth);
+  }
+
+  .btn-outline:hover {
+    background: var(--text-primary);
+    color: #FFFFFF;
+  }
+
+  /* Outline Gold button */
+  .btn-outline-gold {
+    background: transparent;
+    color: var(--text-primary);
+    font-family: 'Outfit', sans-serif;
+    font-weight: 650;
+    font-size: 0.85rem;
+    padding: 0.75rem 2rem;
+    border: 1.5px solid var(--gold);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.3s var(--ease-smooth);
+  }
+
+  .btn-outline-gold:hover {
+    background: var(--bg-secondary);
+    border-color: var(--gold-dark);
+    box-shadow: var(--shadow-sm);
+  }
+
+  /* Product Card */
+  .product-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    transition: transform 0.4s var(--ease-smooth), box-shadow 0.4s var(--ease-smooth);
+  }
+  
+  .product-card:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-md);
+  }
+
+  /* Badges */
+  .badge-pill {
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 0.3rem 0.8rem;
+    border-radius: 0;
+    background: var(--burgundy);
+    color: #FFFFFF;
+  }
+
+  /* Inputs */
+  .input-field {
+    background: #FFFFFF;
+    border: 1px solid var(--border-strong);
+    color: var(--text-primary);
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.82rem;
+    padding: 0.8rem 1.1rem;
+    border-radius: 0;
+    width: 100%;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .input-field:focus {
+    border-color: var(--burgundy);
+    box-shadow: 0 0 0 2px rgba(122,0,30,0.06);
+  }
+  .input-field::placeholder { color: var(--text-muted); }
+
+  /* Container */
+  .container-custom {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 1.5rem;
+  }
+}
+
+/* ── Shimmer Loading Skeletons ────────────────────────────────────────────── */
+@keyframes shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.skeleton {
+  background: linear-gradient(90deg, #F2EDE4 25%, #E5DDD0 50%, #F2EDE4 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+}
+
+/* ── Animations ───────────────────────────────────────────────────────────── */
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(24px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fadeInLeft {
+  from { opacity: 0; transform: translateX(-32px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes fadeInRight {
+  from { opacity: 0; transform: translateX(32px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+@keyframes floatY {
+  0%, 100% { transform: translateY(0px); }
+  50%       { transform: translateY(-10px); }
+}
+
+@keyframes pulseGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(232, 0, 84, 0.3); }
+  50%       { box-shadow: 0 0 0 10px rgba(232, 0, 84, 0); }
+}
+
+@keyframes marqueeScroll {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+@keyframes shimmerText {
+  0%   { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+
+@keyframes borderPulse {
+  0%, 100% { border-color: rgba(232,0,84,0.3); }
+  50%       { border-color: rgba(232,0,84,0.9); }
+}
+
+@keyframes countUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Scroll-reveal classes – start hidden, JS adds .reveal-visible */
+.reveal {
+  opacity: 0;
+  transform: translateY(32px);
+  transition: opacity 0.7s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+              transform 0.7s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+.reveal-left {
+  opacity: 0;
+  transform: translateX(-40px);
+  transition: opacity 0.7s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+              transform 0.7s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+.reveal-right {
+  opacity: 0;
+  transform: translateX(40px);
+  transition: opacity 0.7s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+              transform 0.7s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+.reveal-scale {
+  opacity: 0;
+  transform: scale(0.92);
+  transition: opacity 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+              transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.reveal-visible,
+.reveal-left.reveal-visible,
+.reveal-right.reveal-visible,
+.reveal-scale.reveal-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* Stagger delays for child items */
+.stagger-1 { transition-delay: 0.05s !important; }
+.stagger-2 { transition-delay: 0.12s !important; }
+.stagger-3 { transition-delay: 0.19s !important; }
+.stagger-4 { transition-delay: 0.26s !important; }
+.stagger-5 { transition-delay: 0.33s !important; }
+.stagger-6 { transition-delay: 0.40s !important; }
+
+.animate-fade-in-up  { animation: fadeInUp  0.7s var(--ease-smooth) forwards; }
+.animate-fade-in     { animation: fadeIn    0.4s ease forwards; }
+.animate-scale-in    { animation: scaleIn   0.4s var(--ease-bounce) forwards; }
+.animate-float       { animation: floatY    3.5s ease-in-out infinite; }
+.animate-pulse-glow  { animation: pulseGlow 2s ease-in-out infinite; }
+
+/* Marquee ticker */
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marqueeScroll 22s linear infinite;
+}
+.marquee-track:hover { animation-play-state: paused; }
+
+/* Shimmer text effect */
+.shimmer-text {
+  background: linear-gradient(90deg, #E80054 0%, #ff6b9d 40%, #E80054 80%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  animation: shimmerText 2.5s linear infinite;
+}
+
+/* Enforce centering and max-width globally to avoid compiler drops */
+.container-custom {
+  max-width: 1200px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  padding-left: 1.5rem !important;
+  padding-right: 1.5rem !important;
+  width: 100% !important;
+}
+
