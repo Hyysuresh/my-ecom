@@ -8,7 +8,7 @@
 // and automatic mock integration for briefs/lingerie catalog seeding.
 // ============================================================
 
-import { useState, useEffect, useCallback, Suspense, useMemo } from 'react';
+import { useState, useEffect, useCallback, Suspense, useMemo, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import ProductCard from '@/components/products/ProductCard';
@@ -37,6 +37,15 @@ type CatalogProduct = Product & {
   rating?: number;
   reviewsCount?: number;
 };
+
+function parseJsonArray<T>(value: string | null | undefined): T[] {
+  if (!value) return [];
+  try {
+    return JSON.parse(value) as T[];
+  } catch {
+    return [];
+  }
+}
 
 // High quality mock lingerie & clothing products to seed Myntra experience
 const MOCK_PRODUCTS: CatalogProduct[] = [
@@ -384,6 +393,12 @@ function ShopContent() {
   const [dbProducts, setDbProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchInput, setSearchInput] = useState('');
+  const [showAllCategories, setShowAllCategories] = useState(false);
+  const [showAllBrands, setShowAllBrands] = useState(false);
+
+  // Dropdown open state for top filter bar
+  const [openDropdown, setOpenDropdown] = useState<string | null>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   // Search input and Category URL parameter
   const category = (searchParams.get('category') ?? '') as '' | 'jewelry' | 'clothing' | 'makeup';
@@ -395,10 +410,29 @@ function ShopContent() {
   const urlSubcategories = searchParams.get('subcategories') ?? '';
   const urlBrands = searchParams.get('brands') ?? '';
   const urlPrices = searchParams.get('prices') ?? '';
+  const urlSizes = searchParams.get('sizes') ?? '';
+  const urlBundles = searchParams.get('bundles') ?? '';
+  const urlCountry = searchParams.get('country') ?? '';
 
   useEffect(() => {
     setSearchInput(urlSearch);
   }, [urlSearch]);
+
+  // Scroll to top on mount to ensure breadcrumbs are visible (prevents browser scroll-restoration from hiding it)
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  // Click outside handler for dropdowns
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setOpenDropdown(null);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   // Fetch db products
   useEffect(() => {
@@ -422,6 +456,9 @@ function ShopContent() {
       subcategories?: string;
       brands?: string;
       prices?: string;
+      sizes?: string;
+      bundles?: string;
+      country?: string;
       sort?: string;
       search?: string;
     }) => {
@@ -487,6 +524,9 @@ function ShopContent() {
   const selectedSubcategories = useMemo(() => (urlSubcategories ? urlSubcategories.split(',') : []), [urlSubcategories]);
   const selectedBrands = useMemo(() => (urlBrands ? urlBrands.split(',') : []), [urlBrands]);
   const selectedPrices = useMemo(() => (urlPrices ? urlPrices.split(',') : []), [urlPrices]);
+  const selectedSizes = useMemo(() => (urlSizes ? urlSizes.split(',') : []), [urlSizes]);
+  const selectedBundles = useMemo(() => (urlBundles ? urlBundles.split(',') : []), [urlBundles]);
+  const selectedCountry = useMemo(() => (urlCountry ? urlCountry.split(',') : []), [urlCountry]);
 
   // Filtering Logic
   const filteredProducts = useMemo(() => {
@@ -529,6 +569,46 @@ function ShopContent() {
           if (!matchesPrice) return false;
         }
 
+        // 7. Size filter
+        if (selectedSizes.length > 0) {
+          try {
+            const productSizes = parseJsonArray<string>(p.sizes);
+            const matchesSize = selectedSizes.some((s) => productSizes.includes(s));
+            if (!matchesSize) return false;
+          } catch {
+            return false;
+          }
+        }
+
+        // 8. Bundle filter (pack count)
+        if (selectedBundles.length > 0) {
+          const nameLC = p.name.toLowerCase();
+          const matchesBundle = selectedBundles.some((b) => {
+            if (b === 'Pack of 2') return nameLC.includes('pack of 2');
+            if (b === 'Pack of 3') return nameLC.includes('pack of 3');
+            if (b === 'Pack of 5') return nameLC.includes('pack of 5');
+            if (b === 'Single') return !nameLC.includes('pack of');
+            return false;
+          });
+          if (!matchesBundle) return false;
+        }
+
+        // 9. Country of origin filter (assigned based on brand for demo)
+        if (selectedCountry.length > 0) {
+          const countryMap: Record<string, string> = {
+            'Jockey': 'India',
+            'Van Heusen': 'India',
+            'DressBerry': 'India',
+            'FiveFlag': 'China',
+            'Surmuk': 'India',
+            'Kazo': 'India',
+            'Globus': 'India',
+            'Underneat': 'China',
+          };
+          const productCountry = countryMap[p.brand] || 'India';
+          if (!selectedCountry.includes(productCountry)) return false;
+        }
+
         return true;
       })
       .sort((a, b) => {
@@ -538,7 +618,7 @@ function ShopContent() {
         if (urlSort === 'rating_desc') return (b.rating || 0) - (a.rating || 0);
         return 0; // Default: 'recommended'
       });
-  }, [mergedProducts, category, urlGenders, urlSearch, selectedSubcategories, selectedBrands, selectedPrices, urlSort]);
+  }, [mergedProducts, category, urlGenders, urlSearch, selectedSubcategories, selectedBrands, selectedPrices, selectedSizes, selectedBundles, selectedCountry, urlSort]);
 
   // Dynamic values for Categories, Brands list depending on main category
   const dynamicSubcategories = useMemo(() => {
@@ -556,6 +636,49 @@ function ShopContent() {
       .forEach((p) => p.brand && list.add(p.brand));
     return Array.from(list).sort();
   }, [mergedProducts, category]);
+
+  // Compute item counts for sidebar filters (Myntra-style)
+  const subcategoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    mergedProducts
+      .filter((p) => !category || p.category === category)
+      .forEach((p) => { if (p.subcategory) counts[p.subcategory] = (counts[p.subcategory] || 0) + 1; });
+    return counts;
+  }, [mergedProducts, category]);
+
+  const brandCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    mergedProducts
+      .filter((p) => !category || p.category === category)
+      .forEach((p) => { if (p.brand) counts[p.brand] = (counts[p.brand] || 0) + 1; });
+    return counts;
+  }, [mergedProducts, category]);
+
+  // Dynamic sizes extracted from all products
+  const dynamicSizes = useMemo(() => {
+    const sizeSet = new Set<string>();
+    mergedProducts
+      .filter((p) => !category || p.category === category)
+      .forEach((p) => {
+        try {
+          const sizes = parseJsonArray<string>(p.sizes);
+          sizes.forEach((s) => sizeSet.add(s));
+        } catch { /* ignore parse errors */ }
+      });
+    return Array.from(sizeSet).sort((a, b) => {
+      const numA = parseInt(a); const numB = parseInt(b);
+      if (!isNaN(numA) && !isNaN(numB)) return numA - numB;
+      if (!isNaN(numA)) return -1;
+      if (!isNaN(numB)) return 1;
+      return a.localeCompare(b);
+    });
+  }, [mergedProducts, category]);
+
+  // Bundle options
+  const bundleOptions = ['Single', 'Pack of 2', 'Pack of 3', 'Pack of 5'];
+
+  // Country of origin options
+  const countryOptions = ['India', 'China'];
 
   // Handle updates for Sidebar filters
   const toggleSubcategory = (sub: string) => {
@@ -579,6 +702,27 @@ function ShopContent() {
     syncFiltersToURL({ prices: next.join(',') });
   };
 
+  const toggleSize = (size: string) => {
+    const next = selectedSizes.includes(size)
+      ? selectedSizes.filter((x) => x !== size)
+      : [...selectedSizes, size];
+    syncFiltersToURL({ sizes: next.join(',') });
+  };
+
+  const toggleBundle = (bundle: string) => {
+    const next = selectedBundles.includes(bundle)
+      ? selectedBundles.filter((x) => x !== bundle)
+      : [...selectedBundles, bundle];
+    syncFiltersToURL({ bundles: next.join(',') });
+  };
+
+  const toggleCountry = (country: string) => {
+    const next = selectedCountry.includes(country)
+      ? selectedCountry.filter((x) => x !== country)
+      : [...selectedCountry, country];
+    syncFiltersToURL({ country: next.join(',') });
+  };
+
   const handleSearchSubmit = () => {
     syncFiltersToURL({ search: searchInput });
   };
@@ -587,19 +731,22 @@ function ShopContent() {
   const getCategoryTitle = () => {
     if (category === 'clothing') {
       if (selectedSubcategories.includes('Briefs') || selectedSubcategories.includes('Bra')) {
-        return 'Lingerie And Loungewear';
+        return 'Lingerie & Loungewear';
       }
-      return 'Clothing & Apparels';
+      return 'Clothing';
     }
-    if (category === 'jewelry') return 'Jewellery Collection';
-    if (category === 'makeup') return 'Cosmetics & Beauty';
-    return 'All Boutique Catalog';
+    if (category === 'jewelry') return 'Jewellery';
+    if (category === 'makeup') return 'Cosmetics';
+    return 'Surmuk';
   };
 
   const activeFilterCount =
     selectedSubcategories.length +
     selectedBrands.length +
     selectedPrices.length +
+    selectedSizes.length +
+    selectedBundles.length +
+    selectedCountry.length +
     (urlSearch ? 1 : 0) +
     (urlGenders !== 'All' ? 1 : 0);
 
@@ -609,307 +756,369 @@ function ShopContent() {
     { label: 'Rs. 800 and above', key: '800-plus' },
   ];
 
+
   return (
-    <div className="min-h-screen bg-[#fafafa] font-sans" style={{ paddingTop: '82px' }}>
-      <main className="mx-auto max-w-[1500px] px-4 pb-14 md:px-8">
-        <section className="border-b border-neutral-200 bg-white py-4">
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-neutral-500">
-              <Link href="/" className="hover:text-neutral-900">Home</Link>
-              <span>/</span>
-              <span className="capitalize text-neutral-700">{category || 'All Categories'}</span>
-            </div>
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-              <div>
-                <h1 className="text-[22px] font-extrabold uppercase tracking-wide text-neutral-950 md:text-[26px]">
-                  {getCategoryTitle()}
-                </h1>
-                <p className="mt-1 text-sm text-neutral-500">
-                  {filteredProducts.length} items across women&apos;s fashion, jewellery, beauty, and lingerie.
-                </p>
-              </div>
-              <div className="grid grid-cols-3 gap-2 text-xs">
-                {[
-                  ['Curated', `${filteredProducts.length} styles`],
-                  ['Dispatch', '24-48 hrs'],
-                  ['Returns', '30 days'],
-                ].map(([label, value]) => (
-                  <div key={label} className="rounded-lg border border-neutral-200 bg-[#fbf7f4] px-3 py-2">
-                    <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-neutral-400">{label}</p>
-                    <p className="mt-0.5 font-extrabold text-neutral-900">{value}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <div className="border-b border-neutral-200 bg-white py-3">
-          <div className="flex flex-wrap gap-2">
-            {CATEGORIES.map((c) => (
-              <button
-                key={c.key}
-                onClick={() => {
-                  const params = new URLSearchParams(searchParams.toString());
-                  if (c.key) {
-                    params.set('category', c.key);
-                  } else {
-                    params.delete('category');
-                  }
-                  params.delete('subcategories');
-                  params.delete('brands');
-                  params.delete('prices');
-                  router.push(`/shop?${params.toString()}`, { scroll: false });
-                }}
-                className={`rounded-md border px-3 py-1.5 text-[12px] font-bold transition-all cursor-pointer ${
-                  category === c.key
-                    ? 'border-neutral-950 bg-neutral-950 text-white'
-                    : 'border-neutral-200 bg-white text-neutral-700 hover:border-neutral-500'
-                }`}
-              >
-                {c.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-      <div className="sticky top-[70px] z-30 flex items-center justify-between border-b border-neutral-200 bg-white px-0 py-3">
+    <div className="min-h-screen bg-white font-sans shop-page-wrapper page-enter">
+      <main className="mx-auto max-w-[1600px] px-4 pb-14 md:px-8 lg:px-12">
         
-        {/* FILTERS Sidebar header */}
-        <div className="hidden w-56 md:flex justify-between items-center pr-5">
-          <span className="text-[12px] font-extrabold text-neutral-900 tracking-widest">FILTERS</span>
-          {(urlSearch || urlSubcategories || urlBrands || urlPrices || urlGenders !== 'All') && (
-            <button onClick={clearAll} className="text-[10px] font-extrabold text-[#e40046] hover:underline cursor-pointer transition-all">
-              CLEAR {activeFilterCount}
-            </button>
-          )}
-        </div>
+        <div className="sticky top-[56px] md:top-[64px] z-30 bg-white border-b border-[#eaeaec] px-0">
 
-        {/* Middle Quick Dropdowns (Myntra layout) and Right Sort Selector */}
-        <div className="flex-1 flex flex-wrap md:flex-nowrap justify-between items-center gap-3 w-full pl-0 md:pl-5 border-l-0 md:border-l border-neutral-200">
-          
-          {/* Quick Mock Filter Dropdowns */}
-          <div className="hidden lg:flex items-center gap-2 text-xs text-neutral-500 font-medium select-none">
-            {['Country of Origin', 'Bundles', 'Fabrics', 'Features', 'Multipack Set'].map((drop) => (
-              <div key={drop} className="flex items-center gap-1.5 cursor-pointer hover:text-black py-1.5 px-2 transition-all">
-                <span>{drop}</span>
-                <span className="text-[7px]">▼</span>
-              </div>
-            ))}
+          {/* Breadcrumb + Title */}
+          <div className="pt-4 pb-2">
+            <div className="flex flex-wrap items-center gap-1.5 text-[14px] font-normal text-[#282c3f]">
+              <Link href="/" className="hover:text-black">Home</Link>
+              <span className="text-[#a4a6b2]">/</span>
+              <span className="font-semibold">{getCategoryTitle()}</span>
+            </div>
+            <div className="h-3" />
+            <div className="mt-2">
+              <h1 className="text-[18px] md:text-[15px] font-extrabold text-[#282c3f] tracking-wide">
+                {getCategoryTitle()}
+                <span className="text-[#7e818c] font-normal text-[14px] md:text-[15px] ml-1"> - {filteredProducts.length} items</span>
+              </h1>
+            </div>
           </div>
+          {/* Filter Bar */}
+          <div className="h-3" />
+          <div className="flex items-center border-[#eaeaec] py-3">
+            <div className="hidden w-64 md:flex items-center gap-30 pr-6 shrink-0">
+              <span className="text-[14px] font-bold text-[#282c3f] tracking-wide">FILTERS</span>
+              <button onClick={clearAll} className="text-[12px] font-bold text-[#ff3f6c] hover:underline cursor-pointer transition-all">
+                CLEAR ALL
+              </button>
+            </div>
+            <div className="flex-1 flex flex-wrap md:flex-nowrap items-center justify-between w-full">
+              <div ref={dropdownRef} className="hidden lg:flex items-center gap-5 text-[14px] text-[#282c3f] font-medium select-none relative">
+                {['Bundles', 'Country of Origin', 'Size'].map((drop, idx) => {
+                  const isOpen = openDropdown === drop;
+                  const hasSelection = drop === 'Bundles' ? selectedBundles.length > 0
+                    : drop === 'Country of Origin' ? selectedCountry.length > 0
+                    : selectedSizes.length > 0;
+                  return (
+                    <div key={drop} className="relative">
+                      <div
+                        onClick={() => setOpenDropdown(isOpen ? null : drop)}
+                        className={`flex items-center gap-5 cursor-pointer py-2 transition-all${idx > 0 ? ' ml-6 pl-6 border-l border-[#e9e9ed]' : ''}${isOpen ? ' text-[#282c3f]' : ' hover:text-black'}`}
+                      >
+                        <span className="text-[14px] font-medium whitespace-nowrap">{drop}</span>
+                        {hasSelection && (
+                          <span className="inline-flex items-center justify-center w-[6px] h-[6px] rounded-full bg-[#ff3f6c]" />
+                        )}
+                        <svg width="10" height="6" viewBox="0 0 10 6" fill="none" className={`mt-[1px] text-[#282c3f] opacity-60 transition-transform duration-200${isOpen ? ' rotate-180' : ''}`}>
+                          <path d="M1 1L5 5L9 1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                        </svg>
+                      </div>
 
-          {/* Search box and Sort dropdown */}
-          <div className="flex items-center gap-3 w-full md:w-auto ml-auto justify-end">
+                      {/* Dropdown Panel */}
+                      {isOpen && (
+                        <div className="absolute top-full left-0 mt-2 bg-white border border-[#e9e9ed] rounded-md shadow-lg z-50 min-w-[240px] py-4 px-5 animate-in fade-in slide-in-from-top-1 duration-150">
+                          {drop === 'Size' && (
+                            <div>
+                              <div className="grid grid-cols-4 gap-2">
+                                {dynamicSizes.map((size) => (
+                                  <label
+                                    key={size}
+                                    className={`flex items-center justify-center gap-1.5 px-2 py-2 text-[13px] font-medium cursor-pointer border rounded transition-all hover:border-[#ff3f6c] hover:text-[#ff3f6c]${selectedSizes.includes(size) ? ' border-[#ff3f6c] text-[#ff3f6c] bg-[#fff0f4]' : ' border-[#e9e9ed] text-[#282c3f]'}`}
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={selectedSizes.includes(size)}
+                                      onChange={() => toggleSize(size)}
+                                      className="sr-only"
+                                    />
+                                    {size}
+                                  </label>
+                                ))}
+                              </div>
+                              {selectedSizes.length > 0 && (
+                                <button onClick={() => syncFiltersToURL({ sizes: '' })} className="mt-3 text-[12px] font-bold text-[#ff3f6c] hover:underline cursor-pointer">
+                                  Clear Sizes
+                                </button>
+                              )}
+                            </div>
+                          )}
+
+                          {drop === 'Bundles' && (
+                            <div className="space-y-1 min-w-[180px]">
+                              {bundleOptions.map((bundle) => (
+                                <label key={bundle} className="flex items-center gap-3 px-1 py-2 text-[13px] text-[#282c3f] cursor-pointer font-medium hover:text-black transition-all">
+                                  <input
+                                    type="checkbox"
+                                    checked={selectedBundles.includes(bundle)}
+                                    onChange={() => toggleBundle(bundle)}
+                                    className="w-4 h-4 accent-[#ff3f6c] cursor-pointer"
+                                  />
+                                  <span>{bundle}</span>
+                                </label>
+                              ))}
+                              {selectedBundles.length > 0 && (
+                                <button onClick={() => syncFiltersToURL({ bundles: '' })} className="mt-2 text-[12px] font-bold text-[#ff3f6c] hover:underline cursor-pointer">
+                                  Clear Bundles
+                                </button>
+                              )}
+                            </div>
+                          )}
+
+                          {drop === 'Country of Origin' && (
+                            <div className="space-y-1 min-w-[180px]">
+                              {countryOptions.map((country) => (
+                                <label key={country} className="flex items-center gap-3 px-1 py-2 text-[13px] text-[#282c3f] cursor-pointer font-medium hover:text-black transition-all">
+                                  <input
+                                    type="checkbox"
+                                    checked={selectedCountry.includes(country)}
+                                    onChange={() => toggleCountry(country)}
+                                    className="w-4 h-4 accent-[#ff3f6c] cursor-pointer"
+                                  />
+                                  <span>{country}</span>
+                                </label>
+                              ))}
+                              {selectedCountry.length > 0 && (
+                                <button onClick={() => syncFiltersToURL({ country: '' })} className="mt-2 text-[12px] font-bold text-[#ff3f6c] hover:underline cursor-pointer">
+                                  Clear Countries
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="ml-auto">
+                <div className="relative shrink-0">
+                  <select
+                    value={urlSort}
+                    onChange={(e) => syncFiltersToURL({ sort: e.target.value })}
+                    className="cursor-pointer appearance-none rounded border border-[#eaeaec] bg-white py-2 px-3 pr-8 text-[13px] font-medium text-neutral-700 outline-none transition hover:border-neutral-400"
+                  >
+                    {SORT_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        Sort by : {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-[10px] text-neutral-400">▾</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+       
+      
+        {/* 5. Main Split Grid (Sidebar + Product list) */}
+        <div className="h-5" />
+        <div className="flex items-start gap-10 pt-4">
+
+          {/* Left Filters Sidebar */}
+          <aside className="sticky top-[120px] hidden max-h-[calc(100vh-130px)] w-64 shrink-0 select-none overflow-y-auto border-r border-[#eaeaec] bg-white pr-6 md:block">
+
+            {/* Gender Filter Segment */}
             
-            {/* Search Input Box */}
-            <div className="relative flex items-center w-full sm:w-72">
-              <input
-                type="text"
-                placeholder="Search products…"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleSearchSubmit()}
-                className="w-full rounded-md border border-neutral-200 bg-white py-2 pl-3 pr-9 text-xs outline-none transition focus:border-neutral-700"
-              />
-              <button
-                onClick={handleSearchSubmit}
-                className="absolute right-2.5 text-xs text-neutral-400 hover:text-neutral-700 p-1.5 cursor-pointer"
-              >
-                🔍
-              </button>
-            </div>
-
-            {/* Sort Dropdown */}
-            <div className="relative shrink-0">
-              <select
-                value={urlSort}
-                onChange={(e) => syncFiltersToURL({ sort: e.target.value })}
-                className="cursor-pointer appearance-none rounded-md border border-neutral-200 bg-white py-2 px-3 pr-8 text-xs font-semibold outline-none transition hover:border-neutral-700"
-              >
-                {SORT_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    Sort by: {opt.label}
-                  </option>
-                ))}
-              </select>
-              <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-[7px] text-neutral-500">
-                ▼
-              </div>
-            </div>
-
-          </div>
-        </div>
-
-      </div>
-
-      {/* 4. Active Pills Row */}
-      {(urlSearch || selectedSubcategories.length > 0 || selectedBrands.length > 0 || selectedPrices.length > 0 || urlGenders !== 'All') && (
-        <div className="my-3 flex flex-wrap gap-2 items-center text-xs text-neutral-600">
-          <span className="font-bold uppercase tracking-wider text-[10px] text-neutral-400">Active filters</span>
-          
-          {/* Gender pill */}
-          {urlGenders !== 'All' && (
-            <span className="inline-flex items-center gap-1 px-3 py-1 bg-neutral-50 border border-neutral-200 rounded-full font-medium text-neutral-800">
-              {urlGenders}
-              <button onClick={() => syncFiltersToURL({ gender: 'All' })} className="text-[14px] text-neutral-400 hover:text-neutral-700 leading-none pl-1 cursor-pointer">x</button>
-            </span>
-          )}
-
-          {/* Subcategories pills */}
-          {selectedSubcategories.map((sub) => (
-            <span key={sub} className="inline-flex items-center gap-1 px-3 py-1 bg-neutral-50 border border-neutral-200 rounded-full font-medium text-neutral-800">
-              {sub}
-              <button onClick={() => toggleSubcategory(sub)} className="text-[14px] text-neutral-400 hover:text-neutral-700 leading-none pl-1 cursor-pointer">x</button>
-            </span>
-          ))}
-
-          {/* Brands pills */}
-          {selectedBrands.map((brand) => (
-            <span key={brand} className="inline-flex items-center gap-1 px-3 py-1 bg-neutral-50 border border-neutral-200 rounded-full font-medium text-neutral-800">
-              {brand}
-              <button onClick={() => toggleBrand(brand)} className="text-[14px] text-neutral-400 hover:text-neutral-700 leading-none pl-1 cursor-pointer">x</button>
-            </span>
-          ))}
-
-          {/* Price range pills */}
-          {selectedPrices.map((range) => {
-            const label = range === '0-400' ? 'Under Rs. 400' : range === '400-800' ? 'Rs. 400 to Rs. 800' : 'Rs. 800 and above';
-            return (
-              <span key={range} className="inline-flex items-center gap-1 px-3 py-1 bg-neutral-50 border border-neutral-200 rounded-full font-medium text-neutral-800">
-                {label}
-                <button onClick={() => togglePrice(range)} className="text-[14px] text-neutral-400 hover:text-neutral-700 leading-none pl-1 cursor-pointer">x</button>
-              </span>
-            );
-          })}
-
-          {/* Search query pill */}
-          {urlSearch && (
-            <span className="inline-flex items-center gap-1 px-3 py-1 bg-neutral-50 border border-neutral-200 rounded-full font-medium text-neutral-800">
-              &quot;{urlSearch}&quot;
-              <button onClick={() => syncFiltersToURL({ search: '' })} className="text-[14px] text-neutral-400 hover:text-neutral-700 leading-none pl-1 cursor-pointer">x</button>
-            </span>
-          )}
-
-          {/* Reset Filters button */}
-          <button onClick={clearAll} className="text-[11px] text-[#8b1430] font-extrabold hover:underline ml-2 cursor-pointer">
-            Reset Filters
-          </button>
-        </div>
-      )}
-
-      {/* 5. Main Split Grid (Sidebar + Product list) */}
-      <div className="flex items-start gap-5 pt-4">
-        
-        {/* Left Filters Sidebar */}
-        <aside className="sticky top-[126px] hidden max-h-[calc(100vh-140px)] w-56 shrink-0 select-none overflow-y-auto border-r border-neutral-200 bg-white pr-4 md:block">
-          
-          {/* Gender Filter Segment */}
-          <div className="pb-4 border-b border-neutral-200">
-            <h3 className="text-xs font-extrabold text-neutral-900 uppercase tracking-widest pb-2">Gender</h3>
-            <div className="space-y-1.5">
-              {['All', 'Men', 'Women', 'Boys', 'Girls'].map((g) => (
-                <label key={g} className="flex items-center gap-2.5 px-1 py-0.5 text-sm text-neutral-600 cursor-pointer font-medium hover:text-black transition-all">
-                  <input
-                    type="radio"
-                    name="gender"
-                    checked={urlGenders === g}
-                    onChange={() => syncFiltersToURL({ gender: g })}
-                    className="w-4 h-4 accent-[#e40046]"
-                  />
-                  <span>{g}</span>
-                </label>
-              ))}
-            </div>
-          </div>
-
-          {/* Categories Filter Segment */}
-          {dynamicSubcategories.length > 0 && (
-            <div className="py-4 border-b border-neutral-200">
-              <div className="flex justify-between items-center pb-2">
-                <h3 className="text-xs font-extrabold text-neutral-900 uppercase tracking-widest">Categories</h3>
-                <span className="text-[10px] text-neutral-400 font-semibold">Search</span>
-              </div>
-              <div className="space-y-1.5 max-h-56 overflow-y-auto scrollbar-thin">
-                {dynamicSubcategories.map((sub) => (
-                  <label key={sub} className="flex items-center gap-2.5 px-1 py-0.5 text-sm text-neutral-600 cursor-pointer font-medium hover:text-black transition-all">
+            <div className="py-6 border-b border-[#eaeaec]">
+              <h3 className="text-[12px] font-extrabold text-[#282c3f] uppercase tracking-widest pb-3">Gender</h3>
+              <div className="h-2" />
+              <div className="space-y-1">
+                {['All', 'Men', 'Women', 'Boys', 'Girls'].map((g) => (
+                  <label key={g} className="flex items-center gap-3 px-1 py-2  text-sm text-neutral-600 cursor-pointer font-medium hover:text-black transition-all">
                     <input
-                      type="checkbox"
-                      checked={selectedSubcategories.includes(sub)}
-                      onChange={() => toggleSubcategory(sub)}
+                      type="radio"
+                      name="gender"
+                      checked={urlGenders === g}
+                      onChange={() => syncFiltersToURL({ gender: g })}
                       className="w-4 h-4 accent-[#e40046]"
                     />
-                    <span>{sub}</span>
+                    <span>{g}</span>
                   </label>
                 ))}
               </div>
             </div>
-          )}
 
-          {/* Brands Filter Segment */}
-          {dynamicBrands.length > 0 && (
-            <div className="py-4 border-b border-neutral-200">
-              <div className="flex justify-between items-center pb-2">
-                <h3 className="text-xs font-extrabold text-neutral-900 uppercase tracking-widest">Brands</h3>
-                <span className="text-[10px] text-neutral-400 font-semibold">Search</span>
+            {/* Categories Filter Segment — Myntra-style with counts & show more */}
+            {dynamicSubcategories.length > 0 && (
+              
+              <div className="py-6 border-b border-[#eaeaec]">
+                <div className="h-2" />
+                <div className="flex justify-between items-center pb-3">
+                  <h3 className="text-[12px] font-extrabold text-[#282c3f] uppercase tracking-widest">Categories</h3>
+                  <span className="text-neutral-400 cursor-pointer hover:text-neutral-600 transition-colors">🔍</span>
+                </div>
+                <div className="space-y-0.5">
+                  {(showAllCategories ? dynamicSubcategories : dynamicSubcategories.slice(0, 7)).map((sub) => (
+                    <label key={sub} className="flex items-center gap-3 px-1 py-2 text-sm text-neutral-600 cursor-pointer font-medium hover:text-black transition-all">
+                      <input
+                        type="checkbox"
+                        checked={selectedSubcategories.includes(sub)}
+                        onChange={() => toggleSubcategory(sub)}
+                        className="w-4 h-4 accent-[#e40046]"
+                      />
+                      <span>{sub} <span className="text-neutral-400 font-normal">({subcategoryCounts[sub] || 0})</span></span>
+                    </label>
+                  ))}
+                </div>
+                {dynamicSubcategories.length > 7 && (
+                  <button
+                    onClick={() => setShowAllCategories(!showAllCategories)}
+                    className="mt-3 text-[12px] font-bold text-[#ff3f6c] hover:underline cursor-pointer"
+                  >
+                    {showAllCategories ? '- Show Less' : `+ ${dynamicSubcategories.length - 7} more`}
+                  </button>
+                )}
               </div>
-              <div className="space-y-1.5 max-h-56 overflow-y-auto scrollbar-thin">
-                {dynamicBrands.map((brand) => (
-                  <label key={brand} className="flex items-center gap-2.5 px-1 py-0.5 text-sm text-neutral-600 cursor-pointer font-medium hover:text-black transition-all">
-                    <input
-                      type="checkbox"
-                      checked={selectedBrands.includes(brand)}
-                      onChange={() => toggleBrand(brand)}
-                      className="w-4 h-4 accent-[#e40046]"
-                    />
-                    <span>{brand}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Price Range Filter Segment */}
-          <div className="py-4">
-            <h3 className="text-xs font-extrabold text-neutral-900 uppercase tracking-widest pb-2">Price</h3>
-            <div className="space-y-1.5">
-              {priceRanges.map((range) => (
-                <label key={range.key} className="flex items-center gap-2.5 px-1 py-0.5 text-sm text-neutral-600 cursor-pointer font-medium hover:text-black transition-all">
-                  <input
-                    type="checkbox"
-                    checked={selectedPrices.includes(range.key)}
-                    onChange={() => togglePrice(range.key)}
-                    className="w-4 h-4 accent-[#e40046]"
-                  />
-                  <span>{range.label}</span>
-                </label>
-              ))}
-            </div>
-          </div>
-
-        </aside>
-
-        {/* Right Main Product Panel Grid */}
-        <div className="min-w-0 flex-1">
-          <div className="mb-3 flex items-center justify-between border-b border-neutral-200 bg-white pb-2 text-xs text-neutral-500">
-            <span><b className="text-neutral-900">{filteredProducts.length}</b> styles found</span>
-            <span className="hidden sm:inline">Premium images, verified stock, quick add</span>
-          </div>
-
-          <div className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-4">
-            {loading ? (
-              Array.from({ length: 8 }).map((_, i) => <SkeletonCard key={i} />)
-            ) : filteredProducts.length === 0 ? (
-              <EmptyState onClear={clearAll} />
-            ) : (
-              filteredProducts.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))
             )}
+
+            {/* Brands Filter Segment — Myntra-style with counts & show more */}
+            {dynamicBrands.length > 0 && (
+              <div className="py-6 border-b border-[#eaeaec]">
+                <div className="h-2" />
+                <div className="flex justify-between items-center pb-3">
+                  <h3 className="text-[12px] font-extrabold text-neutral-900 uppercase tracking-widest">Brand</h3>
+                  <span className="text-neutral-400 cursor-pointer hover:text-neutral-600 transition-colors">🔍</span>
+                </div>
+                <div className="space-y-0.5">
+                  {(showAllBrands ? dynamicBrands : dynamicBrands.slice(0, 7)).map((brand) => (
+                    <label key={brand} className="flex items-center gap-3 px-1 py-2 text-sm text-neutral-600 cursor-pointer font-medium hover:text-black transition-all">
+                      <input
+                        type="checkbox"
+                        checked={selectedBrands.includes(brand)}
+                        onChange={() => toggleBrand(brand)}
+                        className="w-4 h-4 accent-[#e40046]"
+                      />
+                      <span>{brand} <span className="text-neutral-400 font-normal">({brandCounts[brand] || 0})</span></span>
+                    </label>
+                  ))}
+                </div>
+                {dynamicBrands.length > 7 && (
+                  <button
+                    onClick={() => setShowAllBrands(!showAllBrands)}
+                    className="mt-3 text-[12px] font-bold text-[#ff3f6c] hover:underline cursor-pointer"
+                  >
+                    {showAllBrands ? '- Show Less' : `+ ${dynamicBrands.length - 7} more`}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Price Range Filter Segment */}
+            <div className="h-2" />
+            <div className="py-6">
+              <h3 className="text-[12px] font-extrabold text-neutral-900 uppercase tracking-widest pb-3">Price</h3>
+              <div className="space-y-1">
+                {priceRanges.map((range) => (
+                  <label key={range.key} className="flex items-center gap-3 px-1 py-2 text-sm text-neutral-600 cursor-pointer font-medium hover:text-black transition-all">
+                    <input
+                      type="checkbox"
+                      checked={selectedPrices.includes(range.key)}
+                      onChange={() => togglePrice(range.key)}
+                      className="w-4 h-4 accent-[#e40046]"
+                    />
+                    <span>{range.label}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+          </aside>
+
+          {/* Right Main Product Panel Grid */}
+          <div className="min-w-0 flex-1">
+
+
+            {/* Active Pills Inline inside right main container */}
+            {(urlSearch || selectedSubcategories.length > 0 || selectedBrands.length > 0 || selectedPrices.length > 0 || selectedSizes.length > 0 || selectedBundles.length > 0 || selectedCountry.length > 0 || urlGenders !== 'All') && (
+              <div className="mb-4 flex flex-wrap gap-2 items-center text-xs text-neutral-600">
+                <span className="font-bold uppercase tracking-wider text-[10px] text-neutral-400">Active filters:</span>
+
+                {/* Gender pill */}
+                {urlGenders !== 'All' && (
+                  <span className="inline-flex items-center gap-1 px-3 py-1 bg-neutral-50 border border-neutral-200 rounded-full font-medium text-neutral-800">
+                    {urlGenders}
+                    <button onClick={() => syncFiltersToURL({ gender: 'All' })} className="text-[14px] text-neutral-400 hover:text-neutral-700 leading-none pl-1 cursor-pointer">x</button>
+                  </span>
+                )}
+
+                {/* Subcategories pills */}
+                {selectedSubcategories.map((sub) => (
+                  <span key={sub} className="inline-flex items-center gap-1 px-3 py-1 bg-neutral-50 border border-neutral-200 rounded-full font-medium text-neutral-800">
+                    {sub}
+                    <button onClick={() => toggleSubcategory(sub)} className="text-[14px] text-neutral-400 hover:text-neutral-700 leading-none pl-1 cursor-pointer">x</button>
+                  </span>
+                ))}
+
+                {/* Brands pills */}
+                {selectedBrands.map((brand) => (
+                  <span key={brand} className="inline-flex items-center gap-1.5 px-3 py-1 bg-neutral-50 border border-neutral-200 rounded-full font-medium text-neutral-800">
+                    {brand}
+                    <button onClick={() => toggleBrand(brand)} className="text-[14px] text-neutral-400 hover:text-neutral-700 leading-none pl-1 cursor-pointer">x</button>
+                  </span>
+                ))}
+
+                {/* Price range pills */}
+                {selectedPrices.map((range) => {
+                  const label = range === '0-400' ? 'Under Rs. 400' : range === '400-800' ? 'Rs. 400 to Rs. 800' : 'Rs. 800 and above';
+                  return (
+                    <span key={range} className="inline-flex items-center gap-1 px-3 py-1 bg-neutral-50 border border-neutral-200 rounded-full font-medium text-neutral-800">
+                      {label}
+                      <button onClick={() => togglePrice(range)} className="text-[14px] text-neutral-400 hover:text-neutral-700 leading-none pl-1 cursor-pointer">x</button>
+                    </span>
+                  );
+                })}
+
+                {/* Size pills */}
+                {selectedSizes.map((size) => (
+                  <span key={`size-${size}`} className="inline-flex items-center gap-1 px-3 py-1 bg-neutral-50 border border-neutral-200 rounded-full font-medium text-neutral-800">
+                    Size: {size}
+                    <button onClick={() => toggleSize(size)} className="text-[14px] text-neutral-400 hover:text-neutral-700 leading-none pl-1 cursor-pointer">x</button>
+                  </span>
+                ))}
+
+                {/* Bundle pills */}
+                {selectedBundles.map((bundle) => (
+                  <span key={`bundle-${bundle}`} className="inline-flex items-center gap-1 px-3 py-1 bg-neutral-50 border border-neutral-200 rounded-full font-medium text-neutral-800">
+                    {bundle}
+                    <button onClick={() => toggleBundle(bundle)} className="text-[14px] text-neutral-400 hover:text-neutral-700 leading-none pl-1 cursor-pointer">x</button>
+                  </span>
+                ))}
+
+                {/* Country pills */}
+                {selectedCountry.map((country) => (
+                  <span key={`country-${country}`} className="inline-flex items-center gap-1 px-3 py-1 bg-neutral-50 border border-neutral-200 rounded-full font-medium text-neutral-800">
+                    {country}
+                    <button onClick={() => toggleCountry(country)} className="text-[14px] text-neutral-400 hover:text-neutral-700 leading-none pl-1 cursor-pointer">x</button>
+                  </span>
+                ))}
+
+                {/* Search query pill */}
+                {urlSearch && (
+                  <span className="inline-flex items-center gap-1 px-3 py-1 bg-neutral-50 border border-neutral-200 rounded-full font-medium text-neutral-800">
+                    &quot;{urlSearch}&quot;
+                    <button onClick={() => syncFiltersToURL({ search: '' })} className="text-[14px] text-neutral-400 hover:text-neutral-700 leading-none pl-1 cursor-pointer">x</button>
+                  </span>
+                )}
+
+                {/* Reset Filters button */}
+                <button onClick={clearAll} className="text-[11px] text-[#8b1430] font-extrabold hover:underline ml-2 cursor-pointer">
+                  Reset Filters
+                </button>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 md:gap-x-5 md:gap-y-10 lg:grid-cols-4 xl:grid-cols-5">
+              {loading ? (
+                Array.from({ length: 8 }).map((_, i) => <SkeletonCard key={i} />)
+              ) : filteredProducts.length === 0 ? (
+                <EmptyState onClear={clearAll} />
+              ) : (
+                filteredProducts.map((product) => (
+                  <ProductCard key={product.id} product={product} />
+                ))
+              )}
+            </div>
+
           </div>
 
         </div>
-
-      </div>
 
       </main>
     </div>

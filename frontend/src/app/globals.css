@@ -181,16 +181,16 @@ h1, h2, h3, h4, h5, h6 {
     box-shadow: var(--shadow-sm);
   }
 
-  /* Product Card */
+  /* Product Card — Myntra-style borderless, clean hover */
   .product-card {
     background: var(--bg-card);
-    border: 1px solid var(--border);
-    transition: transform 0.4s var(--ease-smooth), box-shadow 0.4s var(--ease-smooth);
+    border: none;
+    transition: transform 0.3s var(--ease-smooth), box-shadow 0.3s var(--ease-smooth);
   }
   
   .product-card:hover {
-    transform: translateY(-4px);
-    box-shadow: var(--shadow-md);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
   }
 
   /* Badges */
@@ -345,9 +345,47 @@ h1, h2, h3, h4, h5, h6 {
 
 .animate-fade-in-up  { animation: fadeInUp  0.7s var(--ease-smooth) forwards; }
 .animate-fade-in     { animation: fadeIn    0.4s ease forwards; }
+.animate-fadeIn      { animation: fadeIn    0.4s ease forwards; }
 .animate-scale-in    { animation: scaleIn   0.4s var(--ease-bounce) forwards; }
 .animate-float       { animation: floatY    3.5s ease-in-out infinite; }
 .animate-pulse-glow  { animation: pulseGlow 2s ease-in-out infinite; }
+
+.page-enter {
+  animation: fadeInUp 0.55s var(--ease-smooth) both;
+}
+
+.soft-card {
+  transition: transform 0.28s var(--ease-smooth), box-shadow 0.28s var(--ease-smooth), border-color 0.28s var(--ease-smooth);
+}
+
+.soft-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 16px 38px rgba(31, 26, 23, 0.1);
+  border-color: #d8c8ba !important;
+}
+
+.pressable {
+  transition: transform 0.18s var(--ease-smooth), box-shadow 0.25s var(--ease-smooth), background-color 0.25s var(--ease-smooth);
+}
+
+.pressable:hover {
+  transform: translateY(-1px);
+}
+
+.pressable:active {
+  transform: translateY(0) scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.001ms !important;
+  }
+}
 
 /* Marquee ticker */
 .marquee-track {
@@ -377,3 +415,95 @@ h1, h2, h3, h4, h5, h6 {
   width: 100% !important;
 }
 
+/* Myntra-style Header clearance wrapper */
+.main-content-wrapper {
+  padding-top: 56px !important;
+}
+@media (min-width: 768px) {
+  .main-content-wrapper {
+    padding-top: 64px !important;
+  }
+}
+
+/* Shop Page spacing wrapper */
+.shop-page-wrapper {
+  padding-top: 16px !important;
+}
+@media (min-width: 768px) {
+  .shop-page-wrapper {
+    padding-top: 20px !important;
+  }
+}
+
+.account-main-grid {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 20px;
+}
+
+.pdp-rail {
+  border-top: 1px solid #eaeaec;
+  padding: 28px 16px 40px;
+}
+
+.pdp-rail-inner {
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+.pdp-rail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 12px;
+}
+
+.pdp-rail-card {
+  min-width: 0;
+}
+
+.pdp-rail-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 6px;
+  margin-top: 6px;
+  line-height: 1.2;
+}
+
+@media (min-width: 640px) {
+  .pdp-rail-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .pdp-rail {
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+
+  .pdp-rail-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 20px;
+  }
+}
+
+.account-card-grid,
+.account-detail-grid,
+.auth-two-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 820px) {
+  .account-main-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .account-card-grid,
+  .account-detail-grid,
+  .auth-two-grid {
+    grid-template-columns: 1fr;
+  }
+}

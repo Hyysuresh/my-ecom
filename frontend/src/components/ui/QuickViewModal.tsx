@@ -17,6 +17,15 @@ function formatINR(n: number): string {
   return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n);
 }
 
+function parseJsonArray<T>(value: string | null | undefined): T[] {
+  if (!value) return [];
+  try {
+    return JSON.parse(value) as T[];
+  } catch {
+    return [];
+  }
+}
+
 export default function QuickViewModal() {
   const { isOpen, product, closeQuickView } = useQuickViewStore();
   const { addItem, openCart } = useCartStore();
@@ -29,8 +38,8 @@ export default function QuickViewModal() {
   // Set default options and image when product changes
   useEffect(() => {
     if (product) {
-      const sizes = product.sizes ? (JSON.parse(product.sizes) as string[]) : [];
-      const shades = product.shades ? (JSON.parse(product.shades) as Shade[]) : [];
+      const sizes = parseJsonArray<string>(product.sizes);
+      const shades = parseJsonArray<Shade>(product.shades);
       
       const defaultOpt = sizes[0] ?? shades[0]?.name ?? 'Standard';
       setSelectedOption(defaultOpt);
@@ -41,8 +50,8 @@ export default function QuickViewModal() {
 
   if (!isOpen || !product) return null;
 
-  const sizes = product.sizes ? (JSON.parse(product.sizes) as string[]) : [];
-  const shades = product.shades ? (JSON.parse(product.shades) as Shade[]) : [];
+  const sizes = parseJsonArray<string>(product.sizes);
+  const shades = parseJsonArray<Shade>(product.shades);
   
   const discount = product.old_price
     ? Math.round(((product.old_price - product.price) / product.old_price) * 100)

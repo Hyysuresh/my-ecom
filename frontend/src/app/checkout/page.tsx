@@ -1,489 +1,471 @@
 'use client';
-// ============================================================
-// app/checkout/page.tsx  —  Surmuk Storefront Checkout Flow
-//
-// Redesigned Checkout screen in Light Luxury editorial style.
-// Features: delivery address validators, payment radio cards,
-// mock UPI QRs, and a live card mockup preview in burgundy.
-// ============================================================
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { useCartStore } from '@/store/cart';
+import { useAuthStore } from '@/store/auth';
 import { placeOrder } from '@/lib/api';
-import type { PaymentMethod } from '@/types';
-import Link from 'next/link';
-import Image from 'next/image';
+import { useCheckoutAddresses } from '@/hooks/useCheckoutAddresses';
 
-const INDIAN_STATES = [
-  'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh',
-  'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka',
-  'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram',
-  'Nagaland', 'Odisha', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu',
-  'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal',
-  'Delhi', 'Jammu and Kashmir', 'Ladakh', 'Puducherry'
-];
+// Checkout Components
+import CheckoutTopbar from '@/components/checkout/CheckoutTopbar';
+import AddressSelector from '@/components/checkout/AddressSelector';
+import AddAddressForm from '@/components/checkout/AddAddressForm';
+import PaymentAccordion from '@/components/checkout/PaymentAccordion';
+import OrderSummary from '@/components/checkout/OrderSummary';
 
-function formatINR(n: number) {
-  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n);
-}
+import './checkout.css';
 
-function MockQRCode() {
-  const cells: boolean[][] = Array.from({ length: 21 }, (_, r) =>
-    Array.from({ length: 21 }, (_, c) => {
-      const inFinder = (r < 7 && c < 7) || (r < 7 && c > 13) || (r > 13 && c < 7);
-      if (inFinder) {
-        const borderR = r === 0 || r === 6;
-        const borderC = c === 0 || c === 6;
-        const borderR2 = r === 0 || r === 6;
-        const borderC2 = c === 14 || c === 20;
-        const borderR3 = r === 14 || r === 20;
-        const borderC3 = c === 0 || c === 6;
-        if (
-          (r < 7 && c < 7 && (borderR || borderC || (r >= 2 && r <= 4 && c >= 2 && c <= 4))) ||
-          (r < 7 && c > 13 && (borderR2 || borderC2 || (r >= 2 && r <= 4 && c >= 16 && c <= 18))) ||
-          (r > 13 && c < 7 && (borderR3 || borderC3 || (r >= 16 && r <= 18 && c >= 2 && c <= 4)))
-        ) return true;
-        return false;
-      }
-      return ((r * 31 + c * 17 + r * c) % 3) === 0;
-    })
-  );
-
-  return (
-    <div className="inline-block bg-white p-3 border border-[#EAE4DC] shadow-sm">
-      <svg width="130" height="130" viewBox="0 0 21 21" className="block">
-        {cells.map((row, r) =>
-          row.map((filled, c) =>
-            filled ? <rect key={`${r}-${c}`} x={c} y={r} width={1} height={1} fill="#1E1B18" /> : null
-          )
-        )}
-      </svg>
-    </div>
-  );
-}
-
-function SectionHeading({ step, title }: { step: number; title: string }) {
-  return (
-    <div className="flex items-center gap-3.5 mb-5">
-      <div className="w-7 h-7 rounded-full bg-[var(--burgundy)] flex items-center justify-center font-sans text-xs font-bold text-white">
-        {step}
-      </div>
-      <h3 className="font-serif text-lg font-bold text-[#1E1B18]">{title}</h3>
-    </div>
-  );
-}
-
-function FieldLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <label className="block font-sans text-[0.68rem] font-bold tracking-wider uppercase text-[#706860] mb-1.5">
-      {children}
-    </label>
-  );
+function loadRazorpayScript(): Promise<boolean> {
+  return new Promise((resolve) => {
+    if ((window as any).Razorpay) {
+      resolve(true);
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
 }
 
 export default function CheckoutPage() {
   const router = useRouter();
   const { items, subtotal, shippingCharge, total, clearCart } = useCartStore();
+  const { account } = useAuthStore();
 
-  const [placing, setPlacing] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('upi');
+  const {
+    addresses,
+    selectedAddressIndex,
+    setSelectedAddressIndex,
+    showAddAddressForm,
+    setShowAddAddressForm,
+    contactEmail,
+    setContactEmail,
+    saveAddress,
+    removeAddress,
+  } = useCheckoutAddresses(account);
 
-  const [form, setForm] = useState({
-    customer_name: '',
-    customer_email: '',
-    customer_phone: '',
-    shipping_address: '',
-    city: '',
-    state: 'Rajasthan',
-    pincode: '',
-    upiRef: '',
-    cardNumber: '',
-    cardExpiry: '',
-    cardCvv: '',
-  });
+  // Coupon state
+  const [couponCode, setCouponCode] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState('');
+  const [couponDiscount, setCouponDiscount] = useState(0);
 
-  // Redirect to catalog if empty
+  // Payment method state
+  const [activePaymentMethod, setActivePaymentMethod] = useState<string>('upi');
+  
+  // UPI inputs
+  const [upiId, setUpiId] = useState('');
+  const [isUpiVerified, setIsUpiVerified] = useState(false);
+  const [upiApp, setUpiApp] = useState('');
+
+  // Razorpay states
+  const [isRazorpayEnabled, setIsRazorpayEnabled] = useState(false);
+  const [razorpayQr, setRazorpayQr] = useState<{ id: string; imageUrl: string } | null>(null);
+  const [isQrPaid, setIsQrPaid] = useState(false);
+  const [qrTxRef, setQrTxRef] = useState<string | null>(null);
+  const [isGeneratingQr, setIsGeneratingQr] = useState(false);
+  const [isVerifyingQr, setIsVerifyingQr] = useState(false);
+
+  // Card inputs
+  const [cardNumber, setCardNumber] = useState('');
+  const [cardName, setCardName] = useState('');
+  const [cardExpiry, setCardExpiry] = useState('');
+  const [cardCvv, setCardCvv] = useState('');
+  const [saveCard, setSaveCard] = useState(false);
+
+  // Net banking & EMI selections
+  const [selectedBank, setSelectedBank] = useState('');
+  const [selectedEmi, setSelectedEmi] = useState('');
+
+  // Submit states
+  const [submitting, setSubmitting] = useState(false);
+  const [orderPlaced, setOrderPlaced] = useState(false);
+
+  // Redirect to shop if empty cart
   useEffect(() => {
-    if (items.length === 0) {
+    if (items.length === 0 && !orderPlaced) {
       router.replace('/shop');
     }
-  }, [items.length, router]);
+  }, [items.length, orderPlaced, router]);
 
-  const updateField = (key: string, value: string) =>
-    setForm((prev) => ({ ...prev, [key]: value }));
-
-  const handlePlaceOrder = async () => {
-    if (!form.customer_name || !form.customer_email || !form.customer_phone) {
-      toast.error('Customer details are required.'); return;
+  // Fetch / Generate Razorpay QR Code if UPI is selected
+  useEffect(() => {
+    if (activePaymentMethod === 'upi' && items.length > 0) {
+      generateUpiQrCode();
     }
-    if (!form.shipping_address || !form.city || !form.state || !form.pincode) {
-      toast.error('Complete delivery address is required.'); return;
-    }
-    if (paymentMethod === 'upi' && !form.upiRef) {
-      toast.error('Please enter the UPI reference code.'); return;
-    }
+  }, [activePaymentMethod, items.length, couponDiscount]);
 
-    setPlacing(true);
-
+  const generateUpiQrCode = async () => {
+    setIsGeneratingQr(true);
+    setRazorpayQr(null);
+    setIsQrPaid(false);
+    setQrTxRef(null);
     try {
-      const orderItems = items.map((item) => ({
-        product_id: item.product.id,
-        product_name: item.product.name,
-        price: item.product.price,
-        quantity: item.quantity,
-        option: item.selectedOption,
-        image: item.product.image,
-      }));
-
-      const result = await placeOrder({
-        customer_name: form.customer_name,
-        customer_email: form.customer_email,
-        customer_phone: form.customer_phone,
-        shipping_address: form.shipping_address,
-        city: form.city,
-        state: form.state,
-        pincode: form.pincode,
-        items: orderItems,
-        payment_method: paymentMethod,
+      const payableAmount = total() - couponDiscount;
+      const res = await fetch('http://localhost:5000/api/orders/razorpay-qr', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount: payableAmount })
       });
-
-      clearCart();
-
-      const params = new URLSearchParams({
-        orderId: result.orderId,
-        paymentStatus: result.paymentStatus,
-        transactionRef: form.upiRef || 'MOCK_CARD_REF',
-      });
-      router.push(`/checkout/success?${params.toString()}`);
-    } catch {
-      toast.error('Failed to submit checkout. Try again.');
-      setPlacing(false);
+      const data = await res.json();
+      if (data.success && data.qrCodeId) {
+        setRazorpayQr({ id: data.qrCodeId, imageUrl: data.imageUrl });
+        setIsRazorpayEnabled(true);
+      } else {
+        setIsRazorpayEnabled(false);
+      }
+    } catch (err) {
+      console.error('Razorpay QR not loaded, switching to Mock mode.', err);
+      setIsRazorpayEnabled(false);
+    } finally {
+      setIsGeneratingQr(false);
     }
   };
+
+  // Verify Razorpay QR Code Payment
+  const handleVerifyQrPayment = async () => {
+    if (!isRazorpayEnabled || !razorpayQr) {
+      setIsVerifyingQr(true);
+      setTimeout(() => {
+        setIsQrPaid(true);
+        setQrTxRef(`SURMUK-UPI-MOCK-${Date.now()}`);
+        setIsVerifyingQr(false);
+        toast.success('Mock UPI Payment Verified Successfully!');
+      }, 1000);
+      return;
+    }
+
+    setIsVerifyingQr(true);
+    try {
+      const res = await fetch(`http://localhost:5000/api/orders/razorpay-qr/${razorpayQr.id}/verify`);
+      const data = await res.json();
+      if (data.success && data.paymentStatus === 'paid') {
+        setIsQrPaid(true);
+        setQrTxRef(data.transactionRef);
+        toast.success('UPI Payment Received & Verified!');
+      } else {
+        toast.error('No payment detected yet. Please scan QR and complete payment first.');
+      }
+    } catch (err) {
+      console.error('Failed to verify QR:', err);
+      toast.error('Verification failed. Try again.');
+    } finally {
+      setIsVerifyingQr(false);
+    }
+  };
+
+  // Apply Coupon Code
+  const handleApplyCoupon = () => {
+    if (couponCode.trim().toUpperCase() === 'SURMUK200') {
+      setAppliedCoupon('SURMUK200');
+      setCouponDiscount(200);
+      toast.success('₹200 coupon applied successfully!');
+    } else if (couponCode.trim() === '') {
+      toast.error('Please enter a coupon code.');
+    } else {
+      toast.error('Invalid Coupon Code! Try SURMUK200');
+    }
+  };
+
+  const handleVerifyUpiId = () => {
+    if (!upiId || !upiId.includes('@')) {
+      toast.error('Please enter a valid UPI ID (e.g. name@upi)');
+      return;
+    }
+    setIsUpiVerified(true);
+    toast.success('UPI ID verified successfully!');
+  };
+
+  // Order Submission Logic
+  const handlePlaceOrder = async () => {
+    const currentAddress = addresses[selectedAddressIndex];
+    if (!currentAddress) {
+      toast.error('Delivery address is missing.');
+      return;
+    }
+    if (!contactEmail || !contactEmail.includes('@')) {
+      toast.error('Valid contact email is required.');
+      return;
+    }
+
+    // Validation for Card method
+    if (activePaymentMethod === 'card' && !isRazorpayEnabled) {
+      if (cardNumber.replace(/\s/g, '').length !== 16 || cardExpiry.length !== 5 || cardCvv.length !== 3) {
+        toast.error('Please fill out correct credit card details.');
+        return;
+      }
+    }
+
+    // Validation for UPI method
+    if (activePaymentMethod === 'upi') {
+      if (isRazorpayEnabled && !isQrPaid) {
+        toast.error('Please scan the QR code and click VERIFY PAYMENT first.');
+        return;
+      }
+      if (!isRazorpayEnabled && !isUpiVerified && !isQrPaid) {
+        toast.error('Please enter and VERIFY your UPI ID, or scan the UPI QR code.');
+        return;
+      }
+    }
+
+    setSubmitting(true);
+
+    const orderItems = items.map((item) => ({
+      product_id: item.product.id,
+      product_name: item.product.name,
+      price: item.product.price,
+      quantity: item.quantity,
+      option: item.selectedOption,
+      image: item.product.image,
+    }));
+
+    const payableAmount = total() - couponDiscount;
+
+    const orderPayload = {
+      customer_name: currentAddress.name,
+      customer_email: contactEmail,
+      customer_phone: currentAddress.phone,
+      shipping_address: currentAddress.address,
+      city: currentAddress.city,
+      state: currentAddress.state,
+      pincode: currentAddress.pincode,
+      items: orderItems,
+      payment_method: activePaymentMethod === 'cod' ? 'cod' : (activePaymentMethod === 'upi' ? 'upi' : 'card') as 'cod' | 'upi' | 'card',
+    };
+
+    try {
+      // FLOW 1: Cash on Delivery (COD)
+      if (activePaymentMethod === 'cod') {
+        const result = await placeOrder(orderPayload);
+        setOrderPlaced(true);
+        clearCart();
+        toast.success('COD order placed successfully');
+        router.push(`/checkout/success?orderId=${result.orderId}&paymentStatus=pending&paymentMethod=cod`);
+        return;
+      }
+
+      // FLOW 2: Razorpay UPI QR (Verified inline)
+      if (activePaymentMethod === 'upi' && isRazorpayEnabled && isQrPaid && qrTxRef) {
+        const result = await placeOrder({
+          ...orderPayload,
+          transaction_ref: qrTxRef,
+          payment_status: 'paid'
+        } as any);
+        setOrderPlaced(true);
+        clearCart();
+        router.push(`/checkout/success?orderId=${result.orderId}&paymentStatus=paid&transactionRef=${qrTxRef}`);
+        return;
+      }
+
+      // FLOW 3: Razorpay Standard Checkout Modal
+      const useRazorpayModal = isRazorpayEnabled && ['card', 'nb', 'emi', 'wallet'].includes(activePaymentMethod);
+      if (useRazorpayModal) {
+        const loaded = await loadRazorpayScript();
+        if (!loaded) {
+          toast.error('Failed to load Razorpay. Placed mock order instead.');
+          throw new Error('Script load failed');
+        }
+
+        const orderRes = await fetch('http://localhost:5000/api/orders/razorpay-order', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ amount: payableAmount })
+        });
+        const rzpData = await orderRes.json();
+        
+        if (!rzpData.success || !rzpData.razorpayOrderId) {
+          toast.error('Failed to initialise Razorpay transaction. Retrying in mock mode...');
+          throw new Error('Order init failed');
+        }
+
+        const options = {
+          key: rzpData.keyId,
+          amount: rzpData.amount,
+          currency: 'INR',
+          name: 'Surmuk Storefront',
+          description: 'Payment for your order',
+          order_id: rzpData.razorpayOrderId,
+          handler: async (response: any) => {
+            try {
+              const verifyRes = await fetch('http://localhost:5000/api/orders/razorpay-verify', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  razorpay_payment_id: response.razorpay_payment_id,
+                  razorpay_order_id: response.razorpay_order_id,
+                  razorpay_signature: response.razorpay_signature,
+                  orderPayload
+                })
+              });
+              const verifyData = await verifyRes.json();
+              if (verifyData.success) {
+                setOrderPlaced(true);
+                clearCart();
+                router.push(`/checkout/success?orderId=${verifyData.data.orderId}&paymentStatus=paid&transactionRef=${response.razorpay_payment_id}`);
+              } else {
+                toast.error('Payment verification failed! Order pending.');
+              }
+            } catch (err) {
+              console.error('Verification error:', err);
+              toast.error('Error verifying transaction.');
+            }
+          },
+          prefill: {
+            name: currentAddress.name,
+            email: contactEmail,
+            contact: currentAddress.phone
+          },
+          theme: {
+            color: '#c0254a'
+          }
+        };
+
+        const rzp = new (window as any).Razorpay(options);
+        rzp.open();
+        setSubmitting(false);
+        return;
+      }
+
+      // FLOW 4: Mock Checkout Mode (Fallback)
+      const result = await placeOrder(orderPayload);
+      setOrderPlaced(true);
+      clearCart();
+      router.push(`/checkout/success?orderId=${result.orderId}&paymentStatus=${result.paymentStatus}&transactionRef=${result.transactionRef || 'MOCK_REF'}`);
+
+    } catch (err: any) {
+      console.error('Checkout error:', err);
+      const errorMsg = err.response?.data?.error || err.message || 'Checkout failed. Please try again.';
+      
+      if (err.response?.status === 400) {
+        toast.error(errorMsg);
+        setSubmitting(false);
+        return;
+      }
+
+      if (activePaymentMethod !== 'cod') {
+        toast.loading('Placing demo order...', { duration: 1500 });
+        setTimeout(async () => {
+          try {
+            const result = await placeOrder(orderPayload);
+            setOrderPlaced(true);
+            clearCart();
+            router.push(`/checkout/success?orderId=${result.orderId}&paymentStatus=paid&transactionRef=MOCK_FALLBACK_REF`);
+          } catch (mockErr: any) {
+            const mockMsg = mockErr.response?.data?.error || mockErr.message || 'Checkout failed. Please check backend server.';
+            toast.error(mockMsg);
+            setSubmitting(false);
+          }
+        }, 1500);
+      } else {
+        toast.error(errorMsg);
+        setSubmitting(false);
+      }
+    }
+  };
+
+  const payableAmt = total() - couponDiscount;
+  const mrpTotal = items.reduce((acc, item) => acc + (item.product.old_price || item.product.price) * item.quantity, 0);
+  const productDiscount = items.reduce((acc, item) => acc + ((item.product.old_price || item.product.price) - item.product.price) * item.quantity, 0);
+  const shippingChargeVal = shippingCharge() === 0 ? 'FREE' : shippingCharge();
 
   if (items.length === 0) return null;
 
   return (
-    <div className="min-h-screen bg-[#FAF9F5] pb-20">
+    <div className="pg">
+      <CheckoutTopbar />
+
+      <div className="main">
+        <div className="left">
+          {/* Section 1: Address Selector or Form */}
+          {!showAddAddressForm ? (
+            <AddressSelector 
+              addresses={addresses}
+              selectedAddressIndex={selectedAddressIndex}
+              setSelectedAddressIndex={setSelectedAddressIndex}
+              setShowAddAddressForm={setShowAddAddressForm}
+              contactEmail={contactEmail}
+              setContactEmail={setContactEmail}
+              onRemoveAddress={removeAddress}
+            />
+          ) : (
+            <AddAddressForm 
+              onSave={saveAddress}
+              onCancel={() => {
+                if (addresses.length === 0) {
+                  toast.error('Please add a delivery address to continue.');
+                  return;
+                }
+                setShowAddAddressForm(false);
+              }}
+              defaultName={account?.name || ''}
+              defaultEmail={contactEmail || account?.email || ''}
+              defaultPhone={account?.phone || ''}
+            />
+          )}
+
+          {/* Section 2: Payment Methods Accordion */}
+          <PaymentAccordion 
+            activePaymentMethod={activePaymentMethod}
+            setActivePaymentMethod={setActivePaymentMethod}
+            isRazorpayEnabled={isRazorpayEnabled}
+            payableAmt={payableAmt}
+            cardNumber={cardNumber}
+            setCardNumber={setCardNumber}
+            cardName={cardName}
+            setCardName={setCardName}
+            cardExpiry={cardExpiry}
+            setCardExpiry={setCardExpiry}
+            cardCvv={cardCvv}
+            setCardCvv={setCardCvv}
+            saveCard={saveCard}
+            setSaveCard={setSaveCard}
+            selectedBank={selectedBank}
+            setSelectedBank={setSelectedBank}
+            selectedEmi={selectedEmi}
+            setSelectedEmi={setSelectedEmi}
+            upiId={upiId}
+            setUpiId={setUpiId}
+            isUpiVerified={isUpiVerified}
+            setIsUpiVerified={setIsUpiVerified}
+            handleVerifyUpiId={handleVerifyUpiId}
+            upiApp={upiApp}
+            setUpiApp={setUpiApp}
+            razorpayQr={razorpayQr}
+            isGeneratingQr={isGeneratingQr}
+            isQrPaid={isQrPaid}
+            isVerifyingQr={isVerifyingQr}
+            handleVerifyQrPayment={handleVerifyQrPayment}
+          />
+        </div>
+
+        {/* Right Columns: Summary */}
+        <OrderSummary 
+          items={items}
+          mrpTotal={mrpTotal}
+          productDiscount={productDiscount}
+          shippingChargeVal={shippingChargeVal}
+          couponCode={couponCode}
+          setCouponCode={setCouponCode}
+          appliedCoupon={appliedCoupon}
+          couponDiscount={couponDiscount}
+          handleApplyCoupon={handleApplyCoupon}
+          payableAmt={payableAmt}
+          activePaymentMethod={activePaymentMethod}
+          submitting={submitting}
+          handlePlaceOrder={handlePlaceOrder}
+        />
+      </div>
       
-      {/* Header */}
-      <div className="bg-[#F5F2EB] border-b border-[#EAE4DC] py-10 mb-12">
-        <div className="container-custom">
-          <nav className="text-[0.68rem] text-[#A59E96] tracking-widest uppercase mb-2.5 flex items-center gap-1.5 font-medium">
-            <Link href="/" className="hover:text-black">Home</Link>
-            <span>/</span>
-            <Link href="/shop" className="hover:text-black">Shop</Link>
-            <span>/</span>
-            <span className="text-[var(--burgundy)]">Checkout</span>
-          </nav>
-          <h1 className="font-serif text-3xl font-bold text-[#1E1B18]">Checkout</h1>
-        </div>
-      </div>
-
-      <div className="container-custom">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          
-          {/* ── LEFT SECTION: Checkout Form Forms (8 Cols) ──────────────────── */}
-          <div className="lg:col-span-8 space-y-6">
-
-            {/* 1. Customer details */}
-            <div className="bg-white border border-[#EAE4DC] p-6.5">
-              <SectionHeading step={1} title="Customer Information" />
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4.5">
-                <div className="sm:col-span-2">
-                  <FieldLabel>Full Name *</FieldLabel>
-                  <input
-                    className="input-field text-xs"
-                    type="text"
-                    placeholder="Priya Ghasal"
-                    value={form.customer_name}
-                    onChange={(e) => updateField('customer_name', e.target.value)}
-                  />
-                </div>
-                <div>
-                  <FieldLabel>Email Address *</FieldLabel>
-                  <input
-                    className="input-field text-xs"
-                    type="email"
-                    placeholder="priya@example.com"
-                    value={form.customer_email}
-                    onChange={(e) => updateField('customer_email', e.target.value)}
-                  />
-                </div>
-                <div>
-                  <FieldLabel>Phone Number *</FieldLabel>
-                  <input
-                    className="input-field text-xs"
-                    type="tel"
-                    placeholder="e.g. 7665964295"
-                    value={form.customer_phone}
-                    onChange={(e) => updateField('customer_phone', e.target.value)}
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* 2. Shipping details */}
-            <div className="bg-white border border-[#EAE4DC] p-6.5">
-              <SectionHeading step={2} title="Delivery Address" />
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4.5">
-                <div className="sm:col-span-3">
-                  <FieldLabel>Street Address *</FieldLabel>
-                  <input
-                    className="input-field text-xs"
-                    type="text"
-                    placeholder="P-33 Narayan Vihar, Gajsinghpura"
-                    value={form.shipping_address}
-                    onChange={(e) => updateField('shipping_address', e.target.value)}
-                  />
-                </div>
-                <div>
-                  <FieldLabel>City *</FieldLabel>
-                  <input
-                    className="input-field text-xs"
-                    type="text"
-                    placeholder="Jaipur"
-                    value={form.city}
-                    onChange={(e) => updateField('city', e.target.value)}
-                  />
-                </div>
-                <div>
-                  <FieldLabel>Pincode *</FieldLabel>
-                  <input
-                    className="input-field text-xs"
-                    type="text"
-                    placeholder="302023"
-                    value={form.pincode}
-                    onChange={(e) => updateField('pincode', e.target.value.replace(/\D/g, '').slice(0, 6))}
-                    maxLength={6}
-                  />
-                </div>
-                <div>
-                  <FieldLabel>State *</FieldLabel>
-                  <select
-                    className="input-field text-xs py-2.5 cursor-pointer"
-                    value={form.state}
-                    onChange={(e) => updateField('state', e.target.value)}
-                  >
-                    {INDIAN_STATES.map((state) => (
-                      <option key={state} value={state}>{state}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            {/* 3. Payment details */}
-            <div className="bg-white border border-[#EAE4DC] p-6.5">
-              <SectionHeading step={3} title="Payment Parameters" />
-              
-              {/* Radio buttons selections */}
-              <div className="flex flex-col gap-3 mb-6">
-                {[
-                  { key: 'upi', label: 'UPI QR Transfer', desc: 'Scan and pay using PhonePe, GPay, Paytm' },
-                  { key: 'card', label: 'Credit / Debit Card', desc: 'Mock payment using demo credit card details' },
-                  { key: 'cod', label: 'Cash on Delivery (COD)', desc: 'Pay with cash upon delivery' }
-                ].map((item) => (
-                  <button
-                    key={item.key}
-                    onClick={() => setPaymentMethod(item.key as PaymentMethod)}
-                    className="flex items-center gap-3.5 p-4 text-left transition-all border"
-                    style={{
-                      background: paymentMethod === item.key ? 'rgba(125,18,38,0.02)' : 'white',
-                      borderColor: paymentMethod === item.key ? 'var(--burgundy)' : 'var(--border)'
-                    }}
-                  >
-                    <div className="w-4 h-4 rounded-full border flex items-center justify-center shrink-0"
-                      style={{
-                        borderColor: paymentMethod === item.key ? 'var(--burgundy)' : 'var(--border-strong)',
-                        background: paymentMethod === item.key ? 'var(--burgundy)' : 'transparent'
-                      }}
-                    >
-                      {paymentMethod === item.key && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold text-[#1E1B18]">{item.label}</p>
-                      <p className="text-[0.68rem] text-[#706860] mt-0.5">{item.desc}</p>
-                    </div>
-                  </button>
-                ))}
-              </div>
-
-              {/* Dynamic Sub-Forms depending on selection */}
-              {paymentMethod === 'upi' && (
-                <div className="p-4 border border-[#EAE4DC] bg-[#FAF9F5] flex flex-col md:flex-row gap-6 items-center">
-                  <MockQRCode />
-                  <div className="flex-1 space-y-4">
-                    <div>
-                      <p className="text-[0.68rem] text-[#706860]">Scan the QR or complete transfer to UPI ID:</p>
-                      <p className="text-sm font-bold text-[var(--burgundy)] font-mono tracking-wider mt-1 px-3 py-1.5 bg-white border border-[#EAE4DC] inline-block">
-                        surmuk@upi
-                      </p>
-                    </div>
-                    <div>
-                      <FieldLabel>UPI Reference Transaction ID *</FieldLabel>
-                      <input
-                        className="input-field text-xs"
-                        type="text"
-                        placeholder="e.g. 413123456789"
-                        value={form.upiRef}
-                        onChange={(e) => updateField('upiRef', e.target.value)}
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {paymentMethod === 'card' && (
-                <div className="p-4 border border-[#EAE4DC] bg-[#FAF9F5] grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
-                  {/* Visually Stunning Card Preview */}
-                  <div className="relative aspect-[1.58/1] rounded-xl text-white p-5 shadow-lg overflow-hidden border border-[var(--burgundy-light)]"
-                    style={{ background: 'linear-gradient(135deg, #7D1226 0%, #3F000B 100%)' }}
-                  >
-                    <div className="absolute top-0 right-0 w-24 h-24 rounded-full bg-white/5 -mr-6 -mt-6 pointer-events-none" />
-                    <p className="text-[0.58rem] tracking-widest text-[#FAF9F5]/70 uppercase">Surmuk Privilege Card</p>
-                    <p className="font-mono text-base tracking-[0.18em] my-6 text-[#FAF9F5]">
-                      {form.cardNumber || '•••• •••• •••• ••••'}
-                    </p>
-                    <div className="flex justify-between items-end">
-                      <div>
-                        <p className="text-[0.55rem] text-[#FAF9F5]/60 uppercase">Card Holder</p>
-                        <p className="text-xs uppercase tracking-wide truncate max-w-[120px] font-semibold">{form.customer_name || 'Your Name'}</p>
-                      </div>
-                      <div className="flex gap-4">
-                        <div>
-                          <p className="text-[0.55rem] text-[#FAF9F5]/60 uppercase">Expiry</p>
-                          <p className="text-xs font-mono font-semibold">{form.cardExpiry || 'MM/YY'}</p>
-                        </div>
-                        <div>
-                          <p className="text-[0.55rem] text-[#FAF9F5]/60 uppercase">CVV</p>
-                          <p className="text-xs font-mono font-semibold">{form.cardCvv ? '•••' : '•••'}</p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Input Form Fields */}
-                  <div className="space-y-3.5">
-                    <div>
-                      <FieldLabel>Card Number</FieldLabel>
-                      <input
-                        className="input-field text-xs font-mono"
-                        type="text"
-                        placeholder="1234 5678 9012 3456"
-                        value={form.cardNumber}
-                        onChange={(e) => {
-                          const val = e.target.value.replace(/\D/g, '').slice(0, 16);
-                          const formatted = val.replace(/(.{4})/g, '$1 ').trim();
-                          updateField('cardNumber', formatted);
-                        }}
-                        maxLength={19}
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <FieldLabel>Expiry Date</FieldLabel>
-                        <input
-                          className="input-field text-xs font-mono"
-                          type="text"
-                          placeholder="MM/YY"
-                          value={form.cardExpiry}
-                          onChange={(e) => {
-                            let val = e.target.value.replace(/\D/g, '').slice(0, 4);
-                            if (val.length > 2) val = val.slice(0, 2) + '/' + val.slice(2);
-                            updateField('cardExpiry', val);
-                          }}
-                          maxLength={5}
-                        />
-                      </div>
-                      <div>
-                        <FieldLabel>CVV Code</FieldLabel>
-                        <input
-                          className="input-field text-xs font-mono"
-                          type="password"
-                          placeholder="•••"
-                          value={form.cardCvv}
-                          onChange={(e) => updateField('cardCvv', e.target.value.replace(/\D/g, '').slice(0, 3))}
-                          maxLength={3}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {paymentMethod === 'cod' && (
-                <div className="p-4.5 border border-[#EAE4DC] bg-[#FAF9F5] flex gap-4 items-start text-xs text-[#706860] leading-relaxed">
-                  <span className="text-lg">💵</span>
-                  <div>
-                    <p className="font-bold text-[#1E1B18] mb-0.5">Cash on Delivery Confirmation</p>
-                    <p>You will pay for your products in cash once the courier agent delivers the package to your address. Please ensure exact change is prepared.</p>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* ── RIGHT SECTION: Order summary sidebar (4 Cols) ────────────────── */}
-          <div className="lg:col-span-4 sticky top-28 bg-white border border-[#EAE4DC] overflow-hidden">
-            <div className="p-5 bg-[#F5F2EB] border-b border-[#EAE4DC]">
-              <h3 className="font-serif text-lg font-bold text-[#1E1B18]">Order Review</h3>
-              <p className="text-[0.68rem] tracking-wider uppercase text-[#706860] mt-0.5">{items.length} item(s) to dispatch</p>
-            </div>
-
-            {/* Selected Items */}
-            <div className="p-5 max-h-[300px] overflow-y-auto space-y-3.5 border-b border-[#EAE4DC]">
-              {items.map((item) => (
-                <div key={`${item.product.id}-${item.selectedOption}`} className="flex gap-3 text-xs">
-                  <div className="relative w-12 h-14 bg-[#FAF9F5] border border-[#EAE4DC] shrink-0">
-                    <Image src={item.product.image} alt={item.product.name} fill className="object-cover" sizes="48px" unoptimized />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <h4 className="font-semibold text-[#1E1B18] line-clamp-1">{item.product.name}</h4>
-                    <p className="text-[0.62rem] text-[#706860] mt-0.5">Option: {item.selectedOption} &nbsp;x{item.quantity}</p>
-                    <p className="font-bold text-[#706860] mt-1">{formatINR(item.product.price * item.quantity)}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Calculations and trigger */}
-            <div className="p-5 space-y-3">
-              <div className="flex justify-between text-xs text-[#706860]">
-                <span>Total Subtotal</span>
-                <span>{formatINR(subtotal())}</span>
-              </div>
-              <div className="flex justify-between text-xs text-[#706860]">
-                <span>Shipping charge</span>
-                <span className={shippingCharge() === 0 ? 'text-emerald-700 font-bold' : ''}>
-                  {shippingCharge() === 0 ? 'FREE' : formatINR(shippingCharge())}
-                </span>
-              </div>
-              <div className="flex justify-between font-bold text-sm text-[#1E1B18] border-t border-[#EAE4DC] pt-3.5">
-                <span>Final Payable</span>
-                <span className="text-[var(--burgundy)] text-base">{formatINR(total())}</span>
-              </div>
-
-              <button
-                onClick={handlePlaceOrder}
-                disabled={placing}
-                className="btn-gold w-full text-center py-3 bg-[var(--burgundy)] text-white hover:bg-[var(--burgundy-light)] font-bold uppercase text-xs tracking-wider transition-all mt-3"
-                style={{ opacity: placing ? 0.6 : 1 }}
-              >
-                {placing ? 'Submitting Order…' : 'Place Your Order'}
-              </button>
-
-              <p className="text-[0.62rem] text-[#A59E96] text-center mt-2.5 leading-relaxed">
-                By clicking, you verify this mock transaction for training/demonstration parameters.
-              </p>
-            </div>
-          </div>
-
-        </div>
-      </div>
-
+      {/* Global CSS spinner rule */}
+      <style jsx global>{`
+        @keyframes spin {
+          0% { transform: rotate(0deg); }
+          100% { transform: rotate(360deg); }
+        }
+      `}</style>
     </div>
   );
 }

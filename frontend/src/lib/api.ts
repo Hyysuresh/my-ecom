@@ -7,7 +7,7 @@
 // ============================================================
 
 import axios from 'axios';
-import type { Product, Order, OrderItem, PaymentMethod } from '@/types';
+import type { Account, Product, Order, OrderItem, PaymentMethod } from '@/types';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
@@ -74,4 +74,57 @@ export interface PlaceOrderResponse {
 export async function placeOrder(payload: PlaceOrderPayload): Promise<PlaceOrderResponse> {
   const { data } = await apiClient.post<{ success: boolean; data: PlaceOrderResponse }>('/api/orders', payload);
   return data.data;
+}
+
+// ---------------------------------------------------------------------------
+// Auth API
+// ---------------------------------------------------------------------------
+
+export interface AuthResponse {
+  token: string;
+  account: Account;
+}
+
+export async function signUpCustomer(payload: {
+  name: string;
+  email: string;
+  phone?: string;
+  password: string;
+}): Promise<AuthResponse> {
+  const { data } = await apiClient.post<{ success: boolean; data: AuthResponse }>('/api/auth/signup', {
+    ...payload,
+    role: 'customer',
+  });
+  return data.data;
+}
+
+export async function loginCustomer(payload: { email: string; password: string }): Promise<AuthResponse> {
+  const { data } = await apiClient.post<{ success: boolean; data: AuthResponse }>('/api/auth/login', {
+    ...payload,
+    role: 'customer',
+  });
+  return data.data;
+}
+
+export async function googleLoginCustomer(payload: {
+  name: string;
+  email: string;
+  avatar?: string;
+}): Promise<AuthResponse> {
+  const { data } = await apiClient.post<{ success: boolean; data: AuthResponse }>('/api/auth/google', {
+    ...payload,
+    role: 'customer',
+  });
+  return data.data;
+}
+
+export async function fetchCustomerProfile(token: string): Promise<Account> {
+  const { data } = await apiClient.get<{ success: boolean; data: Account }>('/api/auth/me', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return data.data;
+}
+
+export async function logoutCustomer(token: string): Promise<void> {
+  await apiClient.post('/api/auth/logout', {}, { headers: { Authorization: `Bearer ${token}` } });
 }

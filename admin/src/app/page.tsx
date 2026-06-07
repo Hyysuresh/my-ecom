@@ -1,316 +1,110 @@
 'use client';
-// ============================================================
-// app/page.tsx  —  Surmuk Admin Dashboard Overview
-//
-// Polished Dark Executive admin overview page.
-// Features: KPI summaries with growth markers, CSS gradient
-// bar charts, category distributions, and recent orders grid.
-// ============================================================
 
 import { useEffect, useState } from 'react';
-import { fetchDashboardStats, type DashboardStats } from '@/lib/api';
 import Link from 'next/link';
+import { fetchDashboardStats, type DashboardStats } from '@/lib/api';
 
-function formatINR(n: number) {
-  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n);
-}
+const cardStyle = {
+  background: '#fff',
+  border: '1px solid #e0e6ef',
+  borderRadius: 8,
+  boxShadow: '0 1px 2px rgba(15,23,42,0.04)',
+};
 
-function StatCard({ title, value, icon, color, sub, trend }: {
-  title: string; value: string; icon: string; color: string; sub?: string; trend?: string;
-}) {
+function EmptyChart() {
   return (
-    <div className="stat-card flex flex-col justify-between">
-      <div className="flex justify-between items-start">
-        <div>
-          <p className="text-[0.65rem] uppercase tracking-widest text-[#8B949E] mb-1 font-semibold">{title}</p>
-          <h3 className="text-2xl font-bold font-sans" style={{ color: '#E6EDF3' }}>{value}</h3>
-        </div>
-        <div className="w-10 h-10 rounded-lg flex items-center justify-center text-lg bg-[#1C2333] border border-white/5" style={{ color }}>
-          {icon}
-        </div>
+    <div style={{ height: 230, display: 'grid', gridTemplateColumns: '44px 1fr', gap: 10, alignItems: 'stretch' }}>
+      <div style={{ display: 'grid', alignContent: 'space-between', color: '#5f6875', fontSize: 11, textAlign: 'right', padding: '8px 0 22px' }}>
+        <span>40k</span><span>30k</span><span>20k</span><span>10k</span><span>0</span>
       </div>
-      
-      <div className="mt-4 flex items-center gap-2 border-t border-white/5 pt-3">
-        {trend && (
-          <span className="text-[0.68rem] px-1.5 py-0.5 font-bold rounded bg-emerald-500/10 text-emerald-400">
-            {trend}
-          </span>
-        )}
-        {sub && <p className="text-[0.7rem] text-[#8B949E]">{sub}</p>}
+      <div style={{ position: 'relative', borderBottom: '1px solid #dbe3ee' }}>
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} style={{ position: 'absolute', left: 0, right: 0, top: `${i * 25}%`, borderTop: '1px solid #e7edf5' }} />
+        ))}
+        <div style={{ position: 'absolute', left: 0, right: 0, bottom: -28, display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', color: '#384152', fontSize: 11, textAlign: 'center' }}>
+          {['1st', '2nd', '3rd', '4th', '5th', '6th', '7th'].map((d) => <span key={d}>{d}</span>)}
+        </div>
       </div>
     </div>
   );
 }
 
-function StatusBadge({ status }: { status: string }) {
-  const colors: Record<string, { bg: string; text: string; border: string }> = {
-    pending:   { bg: 'rgba(245,158,11,0.1)',   text: '#F59E0B', border: 'rgba(245,158,11,0.2)' },
-    confirmed: { bg: 'rgba(59,130,246,0.1)',   text: '#3B82F6', border: 'rgba(59,130,246,0.2)' },
-    shipped:   { bg: 'rgba(139,92,246,0.1)',   text: '#8B5CF6', border: 'rgba(139,92,246,0.2)' },
-    delivered: { bg: 'rgba(16,185,129,0.1)',   text: '#10B981', border: 'rgba(16,185,129,0.2)' },
-    cancelled: { bg: 'rgba(239,68,68,0.1)',    text: '#EF4444', border: 'rgba(239,68,68,0.2)' },
-    paid:      { bg: 'rgba(16,185,129,0.1)',   text: '#10B981', border: 'rgba(16,185,129,0.2)' },
-    failed:    { bg: 'rgba(239,68,68,0.1)',    text: '#EF4444', border: 'rgba(239,68,68,0.2)' },
-  };
-  const c = colors[status] ?? { bg: 'rgba(110,118,129,0.1)', text: '#8B949E', border: 'rgba(110,118,129,0.2)' };
-  return (
-    <span className="status-badge" style={{ background: c.bg, color: c.text, borderColor: c.border, borderWidth: '1px' }}>
-      {status}
-    </span>
-  );
-}
-
 export default function AdminDashboardPage() {
-  const [stats, setStats]     = useState<DashboardStats | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError]     = useState('');
+  const [stats, setStats] = useState<DashboardStats | null>(null);
 
   useEffect(() => {
-    fetchDashboardStats()
-      .then(setStats)
-      .catch(() => setError('Failed to connect to Express backend API on port 5000. Ensure backend is running.'))
-      .finally(() => setLoading(false));
+    fetchDashboardStats().then(setStats).catch(() => undefined);
   }, []);
 
-  if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-3">
-        <div className="w-8 h-8 rounded-full border-2 border-transparent border-t-[#7C3AED] animate-spin" />
-        <p className="text-xs text-[#8B949E] uppercase tracking-widest">Compiling Dashboard Metrics…</p>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="admin-card p-8 text-center max-w-md mx-auto space-y-4 mt-12 border border-red-500/20 bg-red-500/5">
-        <p className="text-3xl">⚠️</p>
-        <h2 className="text-base font-bold text-red-400">Database API Connection Error</h2>
-        <p className="text-xs text-[#8B949E] leading-relaxed">{error}</p>
-        <button 
-          onClick={() => window.location.reload()} 
-          className="admin-btn admin-btn-secondary mx-auto mt-2 text-xs py-1.5 px-4 bg-[#1C2333]"
-        >
-          Retry Connection
-        </button>
-      </div>
-    );
-  }
-
-  if (!stats) return null;
-
-  const maxRevenue = Math.max(...stats.revenueByMonth.map(m => m.revenue), 1);
+  const pending = stats?.pendingOrders ?? 0;
+  const products = stats?.totalProducts ?? 0;
+  const lowStock = Math.max(0, Math.min(products, 3));
 
   return (
-    <div className="space-y-8 animate-in">
-      
-      {/* Title Header */}
-      <div className="flex justify-between items-center border-b border-white/5 pb-5">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#E6EDF3]">Executive Overview</h1>
-          <p className="text-xs text-[#8B949E] mt-1">Real-time metrics for Surmuk storefront activities.</p>
-        </div>
-        <div className="flex gap-2">
-          <Link href="http://localhost:3000" target="_blank" className="admin-btn admin-btn-secondary text-xs">
-            ↗ Shop Storefront
-          </Link>
-          <button 
-            onClick={() => {
-              setLoading(true);
-              fetchDashboardStats().then(setStats).finally(() => setLoading(false));
-            }}
-            className="admin-btn admin-btn-primary text-xs bg-[#7C3AED]"
-          >
-            🔄 Sync Data
-          </button>
-        </div>
+    <div style={{ padding: '0 0 48px' }}>
+      <header style={{ background: '#fff', borderBottom: '1px solid #e1e7f0', padding: '18px 24px' }}>
+        <h1 style={{ color: '#1f2937', fontSize: 22, fontWeight: 900 }}>Welcome back, SurMuk</h1>
+        <p style={{ marginTop: 4, color: '#667085', fontSize: 14 }}>Run orders, catalog, pricing and storefront growth from one seller studio.</p>
+      </header>
+
+      <div style={{ padding: 24, display: 'grid', gap: 16 }}>
+        <section style={{ ...cardStyle, borderColor: '#ffc9c9', background: '#fff0f0', padding: 16, display: 'flex', alignItems: 'center', gap: 16 }}>
+          <div style={{ color: '#ff4d4f', fontSize: 26 }}>▲</div>
+          <div style={{ flex: 1 }}>
+            <h2 style={{ color: '#202631', fontSize: 16, fontWeight: 900 }}>Seller profile needs attention</h2>
+            <p style={{ marginTop: 5, color: '#5b6472', fontSize: 13, lineHeight: 1.5 }}>Add GSTIN, pickup address and payout details to keep catalog approval and order processing smooth.</p>
+          </div>
+          <Link href="/profile" style={{ background: '#0f766e', color: '#fff', textDecoration: 'none', borderRadius: 5, padding: '12px 20px', fontSize: 14, fontWeight: 900 }}>Complete Profile</Link>
+        </section>
+
+        <section style={{ ...cardStyle, maxWidth: 790, padding: 18 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div style={{ width: 32, height: 32, borderRadius: '50%', background: '#eef2f8', display: 'grid', placeItems: 'center' }}>☷</div>
+            <h2 style={{ color: '#202631', fontSize: 19, fontWeight: 900 }}>To do list</h2>
+          </div>
+          <div style={{ marginTop: 18, display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 12 }}>
+            {[
+              ['PO', 'Pending Orders', pending],
+              ['SL', 'Shipping Labels', 0],
+              ['OS', 'Out of Stock', 0],
+              ['LS', 'Low Stock', lowStock],
+            ].map(([icon, title, value]) => (
+              <Link key={String(title)} href="/orders" style={{ border: '1px solid #e0e6ef', borderRadius: 7, padding: 14, display: 'flex', gap: 12, textDecoration: 'none', color: '#202631', background: '#fff' }}>
+                <span style={{ width: 34, height: 34, borderRadius: 8, background: '#eef7ff', color: '#0f766e', display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 900 }}>{icon}</span>
+                <span>
+                  <p style={{ color: '#687385', fontSize: 13 }}>{title}</p>
+                  <p style={{ marginTop: 6, color: '#0f766e', fontSize: 17, fontWeight: 900 }}>{value} {'>'}</p>
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        <section style={{ ...cardStyle, maxWidth: 790, padding: 18 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div style={{ width: 32, height: 32, borderRadius: '50%', background: '#eef2f8', display: 'grid', placeItems: 'center' }}>⌘</div>
+            <h2 style={{ color: '#202631', fontSize: 19, fontWeight: 900 }}>Business Insights</h2>
+          </div>
+          <div style={{ marginTop: 18, display: 'grid', gridTemplateColumns: '1fr 164px', gap: 26 }}>
+            <div>
+              <p style={{ textAlign: 'center', color: '#0f766e', fontSize: 13, fontWeight: 900 }}>Daily</p>
+              <EmptyChart />
+              <p style={{ textAlign: 'center', color: '#667085', fontSize: 12, marginTop: 22 }}>Jun '26</p>
+              <Link href="/orders" style={{ marginTop: 18, display: 'inline-flex', height: 38, alignItems: 'center', border: '1px solid #0f766e', color: '#0f766e', borderRadius: 4, padding: '0 16px', textDecoration: 'none', fontWeight: 900 }}>Open Analytics</Link>
+            </div>
+            <div style={{ display: 'grid', gap: 10, alignContent: 'start', marginTop: 36 }}>
+              <div style={{ border: '1px solid #e0e6ef', borderRadius: 8, padding: 16 }}>
+                <p style={{ color: '#667085', fontSize: 13 }}>Views (Today)</p>
+                <p style={{ marginTop: 10, color: '#202631', fontSize: 18, fontWeight: 900 }}>12 <span style={{ color: '#28a745', fontSize: 12 }}>▲ 71.43%</span></p>
+              </div>
+              <div style={{ border: '1px solid #e0e6ef', borderRadius: 8, padding: 16 }}>
+                <p style={{ color: '#667085', fontSize: 13 }}>Orders (Today)</p>
+                <p style={{ marginTop: 10, color: '#202631', fontSize: 18, fontWeight: 900 }}>{stats?.ordersToday ?? 0}</p>
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
-
-      {/* ── KPI Stats Grid ──────────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <StatCard 
-          title="Gross Revenue" 
-          value={formatINR(stats.totalRevenue)} 
-          icon="💰" 
-          color="#A78BFA" 
-          sub={`+${formatINR(stats.revenueToday)} since midnight`} 
-          trend="INR" 
-        />
-        <StatCard 
-          title="Total Orders" 
-          value={String(stats.totalOrders)} 
-          icon="📦" 
-          color="#60A5FA" 
-          sub={`${stats.ordersToday} placed today`} 
-          trend="+15%" 
-        />
-        <StatCard 
-          title="Pending Action" 
-          value={String(stats.pendingOrders)} 
-          icon="⏳" 
-          color="#FBBF24" 
-          sub="Requires fulfillment packing" 
-          trend="Alert" 
-        />
-        <StatCard 
-          title="Active Inventory" 
-          value={String(stats.totalProducts)} 
-          icon="🛍️" 
-          color="#34D399" 
-          sub="Products listed on catalog" 
-          trend="Live" 
-        />
-      </div>
-
-      {/* ── Charts Grid ────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        
-        {/* Monthly Revenue chart (7 Cols) */}
-        <div className="admin-card p-6 lg:col-span-7 flex flex-col justify-between">
-          <div>
-            <h2 className="text-sm font-semibold text-[#E6EDF3] tracking-wide">Revenue Analysis</h2>
-            <p className="text-[0.7rem] text-[#8B949E] mt-0.5">Monthly gross revenue metrics (INR).</p>
-          </div>
-          
-          <div className="flex items-end gap-5 h-[200px] mt-8 pt-4 border-b border-white/5 pb-2">
-            {stats.revenueByMonth.map((m) => {
-              const heightPct = maxRevenue > 0 ? (m.revenue / maxRevenue) * 100 : 0;
-              return (
-                <div key={m.month} className="flex-1 flex flex-col items-center gap-2 h-full justify-end group">
-                  <div className="opacity-0 group-hover:opacity-100 transition-opacity bg-[#1C2333] border border-white/10 text-[0.62rem] px-1.5 py-0.5 text-white absolute transform -translate-y-8 pointer-events-none rounded shadow-sm">
-                    {formatINR(m.revenue)}
-                  </div>
-                  <div
-                    style={{
-                      width: '80%',
-                      height: `${Math.max(heightPct, 6)}%`,
-                      background: 'linear-gradient(to top, #4F46E5, #818CF8)',
-                    }}
-                    className="rounded-t-md hover:brightness-110 transition-all cursor-pointer shadow-lg"
-                  />
-                  <p className="text-[0.65rem] text-[#8B949E] uppercase font-bold mt-1 font-mono">
-                    {new Date(m.month + '-01').toLocaleDateString('en-US', { month: 'short' })}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Categories breakdown (5 Cols) */}
-        <div className="admin-card p-6 lg:col-span-5 flex flex-col justify-between">
-          <div>
-            <h2 className="text-sm font-semibold text-[#E6EDF3] tracking-wide">Sales By Category</h2>
-            <p className="text-[0.7rem] text-[#8B949E] mt-0.5">Item sales share across listings.</p>
-          </div>
-
-          <div className="space-y-4.5 mt-6">
-            {stats.ordersByCategory.map((cat) => {
-              const total = stats.ordersByCategory.reduce((a, c) => a + c.count, 0);
-              const pct = total > 0 ? Math.round((cat.count / total) * 100) : 0;
-              
-              const colors: Record<string, string> = { 
-                jewelry: 'linear-gradient(90deg, #FBBF24, #D97706)', 
-                clothing: 'linear-gradient(90deg, #EC4899, #BE185D)', 
-                makeup: 'linear-gradient(90deg, #A78BFA, #6D28D9)' 
-              };
-              const bgGradient = colors[cat.category] ?? 'linear-gradient(90deg, #4F46E5, #6366F1)';
-              
-              return (
-                <div key={cat.category} className="space-y-1.5">
-                  <div className="flex justify-between text-xs">
-                    <span className="capitalize font-semibold text-[#E6EDF3]">{cat.category}</span>
-                    <span className="text-[#8B949E] font-mono">{cat.count} sales ({pct}%)</span>
-                  </div>
-                  <div className="bg-[#21262D] rounded-full h-2.5 overflow-hidden">
-                    <div 
-                      style={{ width: `${pct}%`, background: bgGradient }} 
-                      className="h-full rounded-full transition-all duration-700 shadow-inner" 
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          
-          <div className="border-t border-white/5 pt-4 text-center mt-4">
-            <p className="text-[0.68rem] text-[#8B949E]">
-              💡 <b>Tip:</b> Makeup and Jewelry categories drive 65% of customer retention.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* ── Recent Orders Table ─────────────────────────────────────────── */}
-      <div className="admin-card overflow-hidden p-0 border border-white/5">
-        <div className="p-4.5 border-b border-white/5 bg-[#161B22]/30 flex justify-between items-center">
-          <h2 className="text-sm font-semibold text-[#E6EDF3] tracking-wide">Recent Transactions</h2>
-          <Link href="/orders" className="text-[0.72rem] font-bold text-[#7C3AED] hover:text-[#9D65F5]">
-            View All Orders →
-          </Link>
-        </div>
-        
-        <div className="overflow-x-auto">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                {['Order ID', 'Customer details', 'State/City', 'Items', 'Payable Amount', 'Fulfillment', 'Payment', 'Placement Date'].map(h => (
-                  <th key={h} className="text-left font-semibold text-[0.68rem] tracking-wider text-[#8B949E] uppercase">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {stats.recentOrders.map((order) => (
-                <tr key={order.id} className="hover:bg-white/[0.01]">
-                  <td className="font-mono text-xs text-[#7C3AED] font-semibold">
-                    #{order.id.slice(0, 8).toUpperCase()}
-                  </td>
-                  <td>
-                    <div className="font-semibold text-xs text-[#E6EDF3]">{order.customer_name}</div>
-                    <div className="text-[0.68rem] text-[#8B949E] mt-0.5">{order.customer_email}</div>
-                  </td>
-                  <td className="text-xs text-[#E6EDF3]">
-                    <div>{order.city}</div>
-                    <div className="text-[0.68rem] text-[#8B949E] mt-0.5">{order.state}</div>
-                  </td>
-                  <td className="text-xs font-semibold text-[#E6EDF3]">
-                    {(() => {
-                      try {
-                        const items = JSON.parse(order.items);
-                        return `${items.length} unit(s)`;
-                      } catch {
-                        return '—';
-                      }
-                    })()}
-                  </td>
-                  <td className="font-bold text-xs text-[#E6EDF3]">
-                    {formatINR(order.total)}
-                  </td>
-                  <td>
-                    <StatusBadge status={order.order_status} />
-                  </td>
-                  <td>
-                    <StatusBadge status={order.payment_status} />
-                  </td>
-                  <td className="text-xs text-[#8B949E] font-mono">
-                    {new Date(order.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
-                  </td>
-                </tr>
-              ))}
-              {stats.recentOrders.length === 0 && (
-                <tr>
-                  <td colSpan={8} className="p-12 text-center text-xs text-[#8B949E]">
-                    No transactions registered. Complete mock checkout on storefront to trigger updates!
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
     </div>
   );
 }

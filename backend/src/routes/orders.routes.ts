@@ -8,12 +8,22 @@ import {
   getAllOrders,
   getOrderById,
   updateOrderStatus,
+  createRazorpayQr,
+  verifyRazorpayQr,
+  createRazorpayOrder,
+  verifyRazorpaySignature,
 } from '../controllers/orders.controller';
 
 const router = Router();
 
 // Public route — storefront checkout
 router.post('/', placeOrder);
+
+// Razorpay routes
+router.post('/razorpay-qr', createRazorpayQr);
+router.get('/razorpay-qr/:qrCodeId/verify', verifyRazorpayQr);
+router.post('/razorpay-order', createRazorpayOrder);
+router.post('/razorpay-verify', verifyRazorpaySignature);
 
 // Admin routes
 router.get('/', getAllOrders);

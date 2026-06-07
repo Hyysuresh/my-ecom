@@ -1,236 +1,166 @@
 'use client';
-// ============================================================
-// app/orders/page.tsx  —  Surmuk Admin — Orders Manager
-//
-// Orders datagrid fulfillment manager.
-// Features: status tab filters, query searches, delivery address grids,
-// and inline status select triggers.
-// ============================================================
 
 import { useEffect, useState, useCallback } from 'react';
+import Image from 'next/image';
 import toast from 'react-hot-toast';
 import { fetchAllOrders, updateOrderStatus, type Order } from '@/lib/api';
-
-function formatINR(n: number) {
-  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n);
-}
-
-function Badge({ label }: { label: string }) {
-  const statusColors: Record<string, { bg: string; text: string; border: string }> = {
-    pending:   { bg: 'rgba(245,158,11,0.1)',   text: '#F59E0B', border: 'rgba(245,158,11,0.2)' },
-    confirmed: { bg: 'rgba(59,130,246,0.1)',   text: '#3B82F6', border: 'rgba(59,130,246,0.2)' },
-    shipped:   { bg: 'rgba(139,92,246,0.1)',   text: '#8B5CF6', border: 'rgba(139,92,246,0.2)' },
-    delivered: { bg: 'rgba(16,185,129,0.1)',   text: '#10B981', border: 'rgba(16,185,129,0.2)' },
-    cancelled: { bg: 'rgba(239,68,68,0.1)',    text: '#EF4444', border: 'rgba(239,68,68,0.2)' },
-    paid:      { bg: 'rgba(16,185,129,0.1)',   text: '#10B981', border: 'rgba(16,185,129,0.2)' },
-    failed:    { bg: 'rgba(239,68,68,0.1)',    text: '#EF4444', border: 'rgba(239,68,68,0.2)' },
-    upi:       { bg: 'rgba(59,130,246,0.1)',   text: '#3B82F6', border: 'rgba(59,130,246,0.2)' },
-    card:      { bg: 'rgba(139,92,246,0.1)',   text: '#8B5CF6', border: 'rgba(139,92,246,0.2)' },
-    cod:       { bg: 'rgba(251,146,60,0.1)',   text: '#FB923C', border: 'rgba(251,146,60,0.2)' },
-  };
-  const c = statusColors[label] ?? { bg: 'rgba(110,118,129,0.1)', text: '#8B949E', border: 'rgba(110,118,129,0.2)' };
-  return (
-    <span className="status-badge" style={{ background: c.bg, color: c.text, borderColor: c.border, borderWidth: '1px' }}>
-      {label}
-    </span>
-  );
-}
 
 const STATUS_OPTIONS = ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled'] as const;
 type OrderStatusType = typeof STATUS_OPTIONS[number];
 
-const FILTER_OPTIONS = ['all', ...STATUS_OPTIONS] as const;
+function pill(label: string, active = false) {
+  return {
+    height: 42,
+    padding: '0 18px',
+    border: 0,
+    borderBottom: active ? '3px solid #4d31d8' : '3px solid transparent',
+    background: '#fff',
+    color: active ? '#0f766e' : '#4b5565',
+    fontWeight: 900,
+    fontSize: 14,
+    cursor: 'pointer',
+  };
+}
 
 export default function OrdersPage() {
-  const [orders,     setOrders]     = useState<Order[]>([]);
-  const [loading,    setLoading]    = useState(true);
-  const [filter,     setFilter]     = useState<string>('all');
-  const [search,     setSearch]     = useState('');
-  const [page,       setPage]       = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [total,      setTotal]      = useState(0);
-  const [updating,   setUpdating]   = useState<string | null>(null);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState<OrderStatusType | 'all'>('pending');
+  const [search, setSearch] = useState('');
+  const [updating, setUpdating] = useState<string | null>(null);
 
-  const loadOrders = useCallback(async (p = 1) => {
+  const loadOrders = useCallback(async () => {
     setLoading(true);
     try {
       const res = await fetchAllOrders({
-        page: p, limit: 15,
+        page: 1,
+        limit: 100,
         status: filter !== 'all' ? filter : undefined,
         search: search || undefined,
       });
       setOrders(res.data);
-      setTotalPages(res.totalPages);
-      setTotal(res.total);
-      setPage(p);
     } catch {
-      toast.error('Failed to query orders database.');
+      toast.error('Failed to load orders.');
     } finally {
       setLoading(false);
     }
   }, [filter, search]);
 
-  useEffect(() => { loadOrders(1); }, [loadOrders]);
+  useEffect(() => { loadOrders(); }, [loadOrders]);
 
   const handleStatusChange = async (orderId: string, newStatus: OrderStatusType) => {
     setUpdating(orderId);
     try {
       await updateOrderStatus(orderId, newStatus);
-      toast.success('Order status updated!');
       setOrders(prev => prev.map(o => o.id === orderId ? { ...o, order_status: newStatus } : o));
+      toast.success('Order status updated');
     } catch {
-      toast.error('Failed to change order parameters.');
+      toast.error('Failed to update order');
     } finally {
       setUpdating(null);
     }
   };
 
   return (
-    <div className="space-y-6 animate-in">
-      
-      {/* Header */}
-      <div className="border-b border-white/5 pb-5">
-        <h1 className="text-2xl font-bold tracking-tight text-[#E6EDF3]">Fulfillment Orders</h1>
-        <p className="text-xs text-[#8B949E] mt-1">{total} orders registered in the system.</p>
-      </div>
+    <div style={{ paddingBottom: 48 }}>
+      <header style={{ height: 44, background: '#fff', borderBottom: '1px solid #dfe6f0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 18px' }}>
+        <h1 style={{ color: '#202631', fontSize: 22, fontWeight: 900 }}>Orders</h1>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+          <span style={{ color: '#202631', fontSize: 13, fontWeight: 800 }}>Order processing guide</span>
+          <button style={{ background: '#0f766e', color: '#fff', border: 0, borderRadius: 4, height: 36, padding: '0 16px', fontWeight: 900 }}>Export Orders v</button>
+        </div>
+      </header>
 
-      {/* Filters Toolbar */}
-      <div className="flex gap-4 flex-wrap items-center justify-between">
-        
-        {/* Status filter tabs */}
-        <div className="flex gap-1.5 flex-wrap">
-          {FILTER_OPTIONS.map(f => (
-            <button
-              key={f}
-              onClick={() => setFilter(f)}
-              className="text-xs uppercase tracking-wider font-semibold py-1.5 px-3 border transition-colors cursor-pointer"
-              style={{
-                borderColor: filter === f ? '#7C3AED' : '#30363D',
-                background: filter === f ? 'rgba(124,58,237,0.12)' : 'transparent',
-                color: filter === f ? '#A78BFA' : '#8B949E',
-              }}
-            >
-              {f}
-            </button>
+      <section style={{ background: '#ecfeff', minHeight: 108, display: 'flex', alignItems: 'center', gap: 20, padding: '16px 24px', borderBottom: '1px solid #bae6fd' }}>
+        <div style={{ width: 82, height: 70, position: 'relative' }}>
+          <Image src="/file.svg" alt="label" fill style={{ objectFit: 'contain' }} />
+        </div>
+        <div>
+          <h2 style={{ color: '#202631', fontSize: 22, fontWeight: 900 }}>Shipping labels and packing slips are ready in Order Hub</h2>
+          <p style={{ marginTop: 5, color: '#202631', fontSize: 13 }}>Track SLA, print invoices and update fulfillment without leaving this screen.</p>
+        </div>
+      </section>
+
+      <section style={{ background: '#fff', padding: '18px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #e0e6ef' }}>
+        <p style={{ color: '#202631', fontWeight: 900 }}>Use marketplace-ready packaging to keep pickups, QC and returns cleaner.</p>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button style={{ height: 34, border: '1px solid #0f766e', background: '#fff', color: '#0f766e', borderRadius: 4, padding: '0 14px', fontWeight: 900 }}>Packaging Store</button>
+          <button style={{ height: 34, border: '1px solid #0f766e', background: '#fff', color: '#0f766e', borderRadius: 4, padding: '0 14px', fontWeight: 900 }}>Verify Packet</button>
+        </div>
+      </section>
+
+      <section style={{ background: '#fff', borderBottom: '1px solid #dfe6f0' }}>
+        {[
+          ['all', 'On Hold'],
+          ['pending', `Pending (${orders.length})`],
+          ['confirmed', 'Ready to Ship'],
+          ['shipped', 'Shipped'],
+          ['cancelled', 'Cancelled'],
+        ].map(([key, label]) => (
+          <button key={key} onClick={() => setFilter(key as OrderStatusType | 'all')} style={pill(label, filter === key)}>
+            {label}
+          </button>
+        ))}
+      </section>
+
+      <section style={{ background: '#fff', padding: 12, display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+          <span style={{ color: '#4b5565', fontSize: 14 }}>Filter by:</span>
+            {['SLA Status', 'Dispatch Date', 'Order Date'].map((f) => (
+            <button key={f} style={{ height: 38, minWidth: 140, border: '1px solid #cfd8e3', background: '#fff', borderRadius: 4, color: '#4b5565', fontWeight: 700 }}>{f} v</button>
           ))}
         </div>
+        <div style={{ display: 'flex', height: 38 }}>
+          <select style={{ border: '1px solid #cfd8e3', borderRight: 0, borderRadius: '4px 0 0 4px', padding: '0 12px', color: '#4b5565', background: '#fff' }}>
+            <option>SKU ID</option>
+            <option>Order ID</option>
+          </select>
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search orders" style={{ width: 250, border: '1px solid #cfd8e3', borderRadius: '0 4px 4px 0', padding: '0 12px', outline: 'none' }} />
+        </div>
+      </section>
 
-        {/* Search Field */}
-        <input
-          className="admin-input text-xs"
-          placeholder="Search customer name, email, or order ID…"
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          style={{ maxWidth: '280px' }}
-        />
-      </div>
-
-      {/* Datagrid Table */}
-      <div className="admin-card overflow-hidden p-0 border border-white/5">
+      <div style={{ padding: '22px 24px' }}>
         {loading ? (
-          <div className="p-12 text-center text-xs text-[#8B949E] flex flex-col items-center justify-center gap-2">
-            <div className="w-6 h-6 border-2 border-transparent border-t-[#7C3AED] rounded-full animate-spin" />
-            Syncing order records…
+          <div style={{ textAlign: 'center', padding: 70, color: '#667085' }}>Loading orders...</div>
+        ) : orders.length === 0 ? (
+          <div style={{ minHeight: 360, display: 'grid', placeItems: 'center', color: '#667085' }}>
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ fontSize: 76, lineHeight: 1 }}>▱</div>
+              <h2 style={{ color: '#202631', fontSize: 18, fontWeight: 900 }}>No Orders</h2>
+              <p style={{ marginTop: 6, fontSize: 13 }}>New orders will appear here once customers place them.</p>
+            </div>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="admin-table">
-              <thead>
+          <div style={{ background: '#fff', border: '1px solid #dfe6f0', overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+              <thead style={{ background: '#e8eef6' }}>
                 <tr>
-                  {['Order ID', 'Customer details', 'Delivery Location', 'Total Items', 'Payable Amount', 'Method', 'Payment Status', 'Order Status', 'Date Placed'].map(h => (
-                    <th key={h} className="text-left font-semibold text-[0.68rem] tracking-wider text-[#8B949E] uppercase">
-                      {h}
-                    </th>
+                  {['Order ID', 'Customer', 'Items', 'Amount', 'Payment', 'Status', 'Date'].map((h) => (
+                    <th key={h} style={{ padding: 13, textAlign: 'left', color: '#202631', fontSize: 12 }}>{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {orders.map(order => {
-                  const items = (() => { try { return JSON.parse(order.items); } catch { return []; } })();
-                  return (
-                    <tr key={order.id} className="hover:bg-white/[0.01]">
-                      <td className="align-middle">
-                        <span className="font-mono text-xs text-[#7C3AED] font-semibold">
-                          #{order.id.slice(0, 8).toUpperCase()}
-                        </span>
-                      </td>
-                      <td className="align-middle max-w-[180px]">
-                        <p className="color-[#E6EDF3] font-semibold text-xs truncate">{order.customer_name}</p>
-                        <p className="text-[0.68rem] text-[#8B949E] mt-0.5 truncate">{order.customer_email}</p>
-                        <p className="text-[0.68rem] text-[#8B949E] mt-0.5 font-mono">{order.customer_phone}</p>
-                      </td>
-                      <td className="text-xs text-[#8B949E] align-middle">
-                        <p className="color-[#E6EDF3] font-medium">{order.city}</p>
-                        <p className="text-[0.68rem] mt-0.5">{order.state} - {order.pincode}</p>
-                      </td>
-                      <td className="align-middle">
-                        <span className="text-xs font-mono font-semibold text-[#E6EDF3]">
-                          {items.length} units
-                        </span>
-                      </td>
-                      <td className="font-bold text-xs text-[#E6EDF3] align-middle">
-                        {formatINR(order.total)}
-                      </td>
-                      <td className="align-middle">
-                        <Badge label={order.payment_method} />
-                      </td>
-                      <td className="align-middle">
-                        <Badge label={order.payment_status} />
-                      </td>
-                      <td className="align-middle">
-                        <select
-                          value={order.order_status}
-                          disabled={updating === order.id}
-                          onChange={e => handleStatusChange(order.id, e.target.value as OrderStatusType)}
-                          className="admin-select text-xs py-1.5 px-2 bg-[#0D1117] border-[#30363D] cursor-pointer"
-                          style={{
-                            maxWidth: '120px',
-                            opacity: updating === order.id ? 0.5 : 1,
-                          }}
-                        >
-                          {STATUS_OPTIONS.map(s => (
-                            <option key={s} value={s} className="capitalize">{s}</option>
-                          ))}
-                        </select>
-                      </td>
-                      <td className="text-xs text-[#8B949E] font-mono align-middle">
-                        {new Date(order.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
-                      </td>
-                    </tr>
-                  );
-                })}
-                {orders.length === 0 && (
-                  <tr>
-                    <td colSpan={9} className="p-12 text-center text-xs text-[#8B949E]">
-                      No order records found.
+                {orders.map((order) => (
+                  <tr key={order.id} style={{ borderTop: '1px solid #e5eaf1' }}>
+                    <td style={{ padding: 13, fontWeight: 900 }}>#{order.id.slice(0, 8).toUpperCase()}</td>
+                    <td style={{ padding: 13 }}>{order.customer_name}<br /><span style={{ color: '#667085' }}>{order.customer_email}</span></td>
+                    <td style={{ padding: 13 }}>{JSON.parse(order.items || '[]').length}</td>
+                    <td style={{ padding: 13, fontWeight: 900 }}>Rs. {order.total.toLocaleString('en-IN')}</td>
+                    <td style={{ padding: 13 }}>{order.payment_method.toUpperCase()}</td>
+                    <td style={{ padding: 13 }}>
+                      <select value={order.order_status} disabled={updating === order.id} onChange={(e) => handleStatusChange(order.id, e.target.value as OrderStatusType)} style={{ height: 34, border: '1px solid #cfd8e3', borderRadius: 4, padding: '0 8px' }}>
+                        {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
+                      </select>
                     </td>
+                    <td style={{ padding: 13, color: '#667085' }}>{new Date(order.created_at).toLocaleDateString('en-IN')}</td>
                   </tr>
-                )}
+                ))}
               </tbody>
             </table>
           </div>
         )}
       </div>
-
-      {/* Pagination Controls */}
-      {totalPages > 1 && (
-        <div className="flex justify-center gap-1.5 mt-4">
-          {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
-            <button
-              key={p}
-              onClick={() => loadOrders(p)}
-              className="w-8 h-8 rounded border font-mono text-xs transition-colors cursor-pointer"
-              style={{
-                borderColor: page === p ? '#7C3AED' : '#30363D',
-                background: page === p ? 'rgba(124,58,237,0.15)' : 'transparent',
-                color: page === p ? '#A78BFA' : '#8B949E',
-              }}
-            >
-              {p}
-            </button>
-          ))}
-        </div>
-      )}
     </div>
   );
 }

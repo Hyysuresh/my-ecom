@@ -12,12 +12,14 @@ import compression from 'compression';
 import morgan from 'morgan';
 import rateLimit from 'express-rate-limit';
 
-import { initializeDatabase } from './db';
+import { getDb, initializeDatabase } from './db';
 import { globalErrorHandler, notFoundHandler } from './middleware/errorHandler';
 import productRoutes from './routes/products.routes';
 import orderRoutes  from './routes/orders.routes';
 import statsRoutes  from './routes/stats.routes';
-
+import tryonRoutes from './routes/tryon.routes';
+import authRoutes from './routes/auth.routes';
+import uploadRoutes from './routes/uploads.routes';
 const PORT     = Number(process.env.PORT) || 5000;
 const NODE_ENV = process.env.NODE_ENV     || 'development';
 
@@ -27,7 +29,7 @@ const ALLOWED_ORIGINS = [
 ];
 
 async function bootstrap(): Promise<void> {
-  // Initialise database first (async sql.js WASM load)
+  // Initialise PostgreSQL schema, indexes, and seed data before routes boot.
   await initializeDatabase();
 
   const app = express();
@@ -38,8 +40,12 @@ async function bootstrap(): Promise<void> {
   // ── CORS ───────────────────────────────────────────────────────────────
   app.use(cors({
     origin: (origin, callback) => {
-      if (!origin || ALLOWED_ORIGINS.includes(origin)) callback(null, true);
-      else callback(new Error(`CORS: origin "${origin}" not allowed`));
+      // In development, allow all origins (handles localhost, network IPs, etc.)
+      if (NODE_ENV === 'development' || !origin || ALLOWED_ORIGINS.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error(`CORS: origin "${origin}" not allowed`));
+      }
     },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
@@ -70,11 +76,22 @@ async function bootstrap(): Promise<void> {
     res.json({ success: true, service: 'Surmuk API', version: '1.0.0', uptime: process.uptime() });
   });
 
+  app.get('/ready', async (_req, res, next) => {
+    try {
+      await getDb().prepare('SELECT 1 as ok').get();
+      res.json({ success: true, database: 'ready' });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   // ── Routes ─────────────────────────────────────────────────────────────
   app.use('/api/products', productRoutes);
   app.use('/api/orders',   orderRoutes);
   app.use('/api/stats',    statsRoutes);
-
+  app.use('/api/auth',     authRoutes);
+  app.use('/api/uploads',  uploadRoutes);
+  app.use('/api/products/tryon', tryonRoutes); 
   // ── Error handlers (must be last) ──────────────────────────────────────
   app.use(notFoundHandler);
   app.use(globalErrorHandler);

@@ -9,6 +9,7 @@ import {
   createProduct,
   updateProduct,
   deleteProduct,
+  tryOnProduct,
 } from '../controllers/products.controller';
 
 const router = Router();
@@ -16,6 +17,7 @@ const router = Router();
 // Public routes
 router.get('/', getAllProducts);
 router.get('/:id', getProductById);
+router.post('/tryon', tryOnProduct);
 
 // Admin routes (protected in production by auth middleware)
 router.post('/', createProduct);

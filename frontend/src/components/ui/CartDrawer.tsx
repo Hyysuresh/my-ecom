@@ -1,211 +1,240 @@
 'use client';
-// ============================================================
-// components/ui/CartDrawer.tsx  —  Surmuk Storefront
-//
-// Sliding Cart Drawer in Alabaster luxury layout.
-// Displays free shipping benchmarks, quantity controls,
-// and totals summaries in INR.
-// ============================================================
 
 import { useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useCartStore } from '@/store/cart';
 
+const FREE_SHIPPING_AT = 999;
+
 function formatINR(amount: number): string {
-  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(amount);
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    maximumFractionDigits: 0,
+  }).format(amount);
 }
 
 export default function CartDrawer() {
-  const { items, isOpen, closeCart, removeItem, updateQuantity, subtotal, shippingCharge, total } = useCartStore();
+  const {
+    items,
+    isOpen,
+    closeCart,
+    removeItem,
+    updateQuantity,
+    subtotal,
+    shippingCharge,
+    total,
+    totalItems,
+  } = useCartStore();
+
   const sub = subtotal();
   const ship = shippingCharge();
   const tot = total();
+  const itemCount = totalItems();
+  const freeShippingProgress = Math.min(100, (sub / FREE_SHIPPING_AT) * 100);
+  const freeShippingBalance = Math.max(0, FREE_SHIPPING_AT - sub);
 
-  // Lock body scroll when drawer is open
   useEffect(() => {
     document.body.style.overflow = isOpen ? 'hidden' : '';
-    return () => { document.body.style.overflow = ''; };
+    return () => {
+      document.body.style.overflow = '';
+    };
   }, [isOpen]);
 
   return (
     <>
-      {/* Overlay backdrop */}
       {isOpen && (
-        <div
-          className="fixed inset-0 z-50 animate-fade-in"
-          style={{ background: 'rgba(0,0,0,0.3)', backdropFilter: 'blur(3px)' }}
+        <button
+          type="button"
+          className="fixed inset-0 z-50 animate-fade-in cursor-default"
+          style={{ background: 'rgba(18, 14, 12, 0.42)', backdropFilter: 'blur(2px)' }}
           onClick={closeCart}
           aria-label="Close cart overlay"
         />
       )}
 
-      {/* Drawer panel */}
       <aside
         id="cart-drawer"
-        className="fixed top-0 right-0 h-full z-50 flex flex-col w-full sm:w-[420px] bg-[#FAF9F5] border-l border-[#EAE4DC] shadow-2xl transition-transform duration-400"
-        style={{
-          transform: isOpen ? 'translateX(0)' : 'translateX(100%)',
-        }}
+        className="fixed right-0 top-0 z-50 flex h-full w-full max-w-[440px] flex-col border-l border-[#eadfd4] bg-[#fbf8f4] shadow-2xl transition-transform duration-300 ease-out"
+        style={{ transform: isOpen ? 'translateX(0)' : 'translateX(100%)' }}
         aria-hidden={!isOpen}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-5 border-b border-[#EAE4DC] bg-white">
+        <header className="flex items-start justify-between border-b border-[#eadfd4] bg-white px-5 py-4">
           <div>
-            <h2 className="font-serif text-xl font-bold tracking-wide">Your Cart</h2>
-            <p className="text-[0.68rem] tracking-widest text-[#706860] uppercase mt-0.5">
-              {items.length} {items.length === 1 ? 'item' : 'items'} selected
+            <p className="text-[11px] font-black uppercase tracking-[0.18em] text-[#c0254a]">Shopping Bag</p>
+            <h2 className="mt-1 text-[24px] font-black leading-tight text-[#1f1a17]">Your Cart</h2>
+            <p className="mt-1 text-xs font-bold uppercase tracking-[0.12em] text-[#81776f]">
+              {itemCount} {itemCount === 1 ? 'item' : 'items'} selected
             </p>
           </div>
           <button
             id="cart-close-btn"
+            type="button"
             onClick={closeCart}
             aria-label="Close cart"
-            className="w-8 h-8 flex items-center justify-center rounded-full border border-[#EAE4DC] hover:bg-[#F5F2EB] text-[#1E1B18] transition-colors"
+            className="pressable grid h-9 w-9 place-items-center rounded-full border border-[#eadfd4] bg-white text-[#1f1a17] hover:bg-[#fff5f7]"
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M6 18L18 6M6 6l12 12" />
+            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
-        </div>
+        </header>
 
-        {/* Free shipping threshold progress */}
-        {sub > 0 && sub < 999 && (
-          <div className="px-6 py-3.5 border-b border-[#EAE4DC] text-xs text-[#706860] bg-white">
-            Add <span className="font-bold text-[var(--burgundy)]">{formatINR(999 - sub)}</span> more for <span className="text-[var(--burgundy)] font-medium">FREE Shipping</span>
-            <div className="mt-2 h-1 bg-[#F5F2EB]">
+        {items.length > 0 && (
+          <section className="border-b border-[#eadfd4] bg-white px-5 py-3">
+            <div className="flex items-center justify-between gap-3 text-xs">
+              <span className="font-bold text-[#1f1a17]">
+                {freeShippingBalance === 0
+                  ? 'Free shipping unlocked'
+                  : `Add ${formatINR(freeShippingBalance)} for free shipping`}
+              </span>
+              <span className={freeShippingBalance === 0 ? 'font-black text-emerald-700' : 'font-black text-[#c0254a]'}>
+                {Math.round(freeShippingProgress)}%
+              </span>
+            </div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#f1e8df]">
               <div
-                className="h-1 bg-[var(--burgundy)] transition-all duration-500"
-                style={{
-                  width: `${Math.min(100, (sub / 999) * 100)}%`,
-                }}
+                className="h-full rounded-full bg-[#c0254a] transition-all duration-500"
+                style={{ width: `${freeShippingProgress}%` }}
               />
             </div>
-          </div>
-        )}
-        {sub >= 999 && (
-          <div className="px-6 py-2.5 text-xs text-center font-semibold bg-emerald-50 text-emerald-800 border-b border-[#EAE4DC]">
-            🎉 You have unlocked FREE shipping!
-          </div>
+            {freeShippingBalance === 0 && (
+              <p className="mt-2 text-xs font-semibold text-emerald-700">Shipping charge has been removed from this order.</p>
+            )}
+          </section>
         )}
 
-        {/* Cart Item Grid */}
-        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
+        <main className="flex-1 overflow-y-auto px-4 py-4">
           {items.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full gap-4 text-center py-16">
-              <svg className="w-12 h-12 text-[#A59E96]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.2}
-                  d="M15.75 10.5V6a3.75 3.75 0 10-7.5 0v4.5m11.356-1.993l1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 01-1.12-1.243l1.264-12A1.125 1.125 0 015.513 7.5h12.974c.576 0 1.059.435 1.119 1.007z" />
-              </svg>
-              <p className="font-serif text-lg font-semibold text-[#1E1B18]">Your cart is empty</p>
-              <p className="text-xs text-[#706860] max-w-[200px] leading-relaxed">Fill it with Surmuk fine jewelry, clothing, and cosmetics.</p>
-              <Link href="/shop" onClick={closeCart} className="btn-outline-gold mt-2 py-2 text-xs">
-                Browse Collection
+            <div className="flex h-full flex-col items-center justify-center px-5 text-center">
+              <div className="grid h-20 w-20 place-items-center rounded-full bg-white text-[#c0254a] shadow-sm">
+                <svg className="h-9 w-9" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.4} d="M6 8h12l-1 13H7L6 8Z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.4} d="M9 8a3 3 0 0 1 6 0" />
+                </svg>
+              </div>
+              <h3 className="mt-5 text-xl font-black text-[#1f1a17]">Your bag is empty</h3>
+              <p className="mt-2 max-w-[260px] text-sm leading-6 text-[#756d66]">
+                Add fashion, jewellery, or beauty picks and they will appear here.
+              </p>
+              <Link
+                href="/shop"
+                onClick={closeCart}
+                className="pressable mt-6 inline-flex h-11 items-center justify-center rounded-md bg-[#c0254a] px-6 text-xs font-black uppercase tracking-[0.12em] text-white no-underline"
+              >
+                Start Shopping
               </Link>
             </div>
           ) : (
-            items.map((item) => (
-              <div
-                key={`${item.product.id}-${item.selectedOption}`}
-                className="flex gap-4 pb-4 border-b border-[#EAE4DC] animate-fade-in"
-              >
-                {/* Product thumbnail */}
-                <div className="relative w-18 h-22 bg-[#F5F2EB] border border-[#EAE4DC] flex-shrink-0">
-                  <Image
-                    src={item.product.image}
-                    alt={item.product.name}
-                    fill
-                    className="object-cover"
-                    sizes="72px"
-                    unoptimized
-                  />
-                </div>
-
-                {/* Info and Quantities */}
-                <div className="flex-1 min-w-0 flex flex-col justify-between py-0.5">
-                  <div>
-                    <h4 className="text-xs font-semibold leading-tight text-[#1E1B18] line-clamp-2">
-                      {item.product.name}
-                    </h4>
-                    <p className="text-[0.65rem] text-[#706860] mt-1">
-                      Option: <span className="font-semibold">{item.selectedOption}</span>
-                    </p>
-                  </div>
-                  
-                  <div className="flex items-center justify-between mt-2.5">
-                    {/* Add / minus */}
-                    <div className="flex items-center border border-[#EAE4DC] bg-white">
-                      <button
-                        onClick={() => updateQuantity(item.product.id, item.selectedOption, item.quantity - 1)}
-                        className="w-6 h-6 flex items-center justify-center text-xs font-bold hover:bg-[#F5F2EB] text-[#706860] transition-colors"
-                      >
-                        −
-                      </button>
-                      <span className="text-xs w-7 text-center font-semibold text-[#1E1B18]">{item.quantity}</span>
-                      <button
-                        onClick={() => updateQuantity(item.product.id, item.selectedOption, item.quantity + 1)}
-                        className="w-6 h-6 flex items-center justify-center text-xs font-bold hover:bg-[#F5F2EB] text-[#706860] transition-colors"
-                      >
-                        +
-                      </button>
+            <div className="grid gap-3">
+              {items.map((item) => (
+                <article
+                  key={`${item.product.id}-${item.selectedOption}`}
+                  className="soft-card animate-fade-in rounded-lg border border-[#eadfd4] bg-white p-3"
+                >
+                  <div className="grid grid-cols-[82px_minmax(0,1fr)] gap-3">
+                    <div className="relative aspect-[4/5] overflow-hidden rounded-md bg-[#f5f0eb]">
+                      <Image
+                        src={item.product.image}
+                        alt={item.product.name}
+                        fill
+                        className="object-cover"
+                        sizes="82px"
+                        unoptimized
+                      />
                     </div>
 
-                    {/* Delete */}
-                    <button
-                      onClick={() => removeItem(item.product.id, item.selectedOption)}
-                      className="text-[0.68rem] tracking-wider uppercase font-semibold text-[#A59E96] hover:text-[var(--burgundy)] transition-colors"
-                    >
-                      Remove
-                    </button>
+                    <div className="min-w-0">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <h4 className="line-clamp-2 text-sm font-black leading-snug text-[#1f1a17]">{item.product.name}</h4>
+                          <p className="mt-1 text-xs font-semibold text-[#756d66]">Option: {item.selectedOption}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => removeItem(item.product.id, item.selectedOption)}
+                          className="pressable grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#fbf8f4] text-[#8a817a] hover:bg-[#fff0f2] hover:text-[#c0254a]"
+                          aria-label={`Remove ${item.product.name}`}
+                        >
+                          <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.7} d="M6 18L18 6M6 6l12 12" />
+                          </svg>
+                        </button>
+                      </div>
+
+                      <div className="mt-3 flex items-end justify-between gap-3">
+                        <div className="inline-flex h-9 items-center overflow-hidden rounded-md border border-[#eadfd4] bg-white">
+                          <button
+                            type="button"
+                            onClick={() => updateQuantity(item.product.id, item.selectedOption, item.quantity - 1)}
+                            className="pressable grid h-9 w-9 place-items-center text-base font-black text-[#756d66] hover:bg-[#fbf8f4]"
+                            aria-label="Decrease quantity"
+                          >
+                            -
+                          </button>
+                          <span className="grid h-9 min-w-9 place-items-center border-x border-[#eadfd4] px-3 text-sm font-black text-[#1f1a17]">
+                            {item.quantity}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => updateQuantity(item.product.id, item.selectedOption, item.quantity + 1)}
+                            className="pressable grid h-9 w-9 place-items-center text-base font-black text-[#756d66] hover:bg-[#fbf8f4]"
+                            aria-label="Increase quantity"
+                          >
+                            +
+                          </button>
+                        </div>
+
+                        <div className="text-right">
+                          <p className="text-sm font-black text-[#1f1a17]">{formatINR(item.product.price * item.quantity)}</p>
+                          <p className="mt-0.5 text-[11px] font-semibold text-[#9a938b]">{formatINR(item.product.price)} each</p>
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                </div>
-
-                {/* Subtotal right align */}
-                <div className="text-right flex flex-col justify-between py-0.5">
-                  <span className="text-xs font-bold text-[#1E1B18]">
-                    {formatINR(item.product.price * item.quantity)}
-                  </span>
-                  <span className="text-[0.62rem] text-[#A59E96]">
-                    {formatINR(item.product.price)} each
-                  </span>
-                </div>
-              </div>
-            ))
+                </article>
+              ))}
+            </div>
           )}
-        </div>
+        </main>
 
-        {/* Footer Sum Total Row */}
         {items.length > 0 && (
-          <div className="px-6 py-5 border-t border-[#EAE4DC] bg-white">
-            <div className="space-y-2 mb-4">
-              <div className="flex justify-between text-xs text-[#706860]">
-                <span>Items Subtotal</span>
-                <span>{formatINR(sub)}</span>
+          <footer className="border-t border-[#eadfd4] bg-white px-5 py-4 shadow-[0_-10px_28px_rgba(31,26,23,0.06)]">
+            <div className="rounded-lg bg-[#fbf8f4] p-4">
+              <div className="flex justify-between text-sm text-[#756d66]">
+                <span>Items subtotal</span>
+                <span className="font-bold text-[#1f1a17]">{formatINR(sub)}</span>
               </div>
-              <div className="flex justify-between text-xs text-[#706860]">
-                <span>Shipping Charge</span>
-                <span className={ship === 0 ? 'text-emerald-700 font-bold' : ''}>
+              <div className="mt-2 flex justify-between text-sm text-[#756d66]">
+                <span>Shipping</span>
+                <span className={ship === 0 ? 'font-black text-emerald-700' : 'font-bold text-[#1f1a17]'}>
                   {ship === 0 ? 'FREE' : formatINR(ship)}
                 </span>
               </div>
-              <div className="flex justify-between font-bold pt-2.5 border-t border-[#EAE4DC] text-sm text-[#1E1B18]">
-                <span>Total Amount</span>
-                <span className="text-[var(--burgundy)] text-base">{formatINR(tot)}</span>
+              <div className="mt-3 flex items-center justify-between border-t border-[#eadfd4] pt-3">
+                <span className="text-base font-black text-[#1f1a17]">Total</span>
+                <span className="text-xl font-black text-[#c0254a]">{formatINR(tot)}</span>
               </div>
             </div>
 
-            <Link href="/checkout" onClick={closeCart}>
-              <button id="checkout-btn" className="btn-gold w-full text-center py-3 bg-[var(--burgundy)] text-white hover:bg-[var(--burgundy-light)] font-bold">
+            <Link href="/checkout" onClick={closeCart} className="mt-4 block no-underline">
+              <button
+                id="checkout-btn"
+                type="button"
+                className="pressable h-12 w-full rounded-md border-0 bg-[#c0254a] text-sm font-black uppercase tracking-[0.12em] text-white shadow-[0_12px_22px_rgba(192,37,74,0.22)] hover:bg-[#a91f3f]"
+              >
                 Proceed to Checkout
               </button>
             </Link>
             <button
+              type="button"
               onClick={closeCart}
-              className="w-full text-center mt-3 text-[0.68rem] tracking-widest text-[#A59E96] uppercase font-semibold hover:text-[#1E1B18]"
+              className="pressable mt-3 h-10 w-full rounded-md border border-[#eadfd4] bg-white text-xs font-black uppercase tracking-[0.12em] text-[#1f1a17] hover:bg-[#fbf8f4]"
             >
               Continue Shopping
             </button>
-          </div>
+          </footer>
         )}
       </aside>
     </>

@@ -14,26 +14,26 @@ export async function getDashboardStats(
   try {
     const db = getDb();
 
-    const { totalRevenue } = (db.prepare(
-      `SELECT COALESCE(SUM(total), 0) AS totalRevenue FROM orders WHERE payment_status = 'paid'`
-    ).get() as { totalRevenue: number } | undefined) ?? { totalRevenue: 0 };
+    const { totalrevenue: totalRevenue } = (await db.prepare(
+      `SELECT COALESCE(SUM(total), 0)::float AS totalRevenue FROM orders WHERE payment_status = 'paid'`
+    ).get<{ totalrevenue: number }>()) ?? { totalrevenue: 0 };
 
-    const { totalOrders } = (db.prepare(`SELECT COUNT(*) AS totalOrders FROM orders`).get() as { totalOrders: number } | undefined) ?? { totalOrders: 0 };
-    const { pendingOrders } = (db.prepare(`SELECT COUNT(*) AS pendingOrders FROM orders WHERE order_status = 'pending'`).get() as { pendingOrders: number } | undefined) ?? { pendingOrders: 0 };
-    const { totalProducts } = (db.prepare(`SELECT COUNT(*) AS totalProducts FROM products WHERE is_active = 1`).get() as { totalProducts: number } | undefined) ?? { totalProducts: 0 };
+    const { totalorders: totalOrders } = (await db.prepare(`SELECT COUNT(*)::int AS totalOrders FROM orders`).get<{ totalorders: number }>()) ?? { totalorders: 0 };
+    const { pendingorders: pendingOrders } = (await db.prepare(`SELECT COUNT(*)::int AS pendingOrders FROM orders WHERE order_status = 'pending'`).get<{ pendingorders: number }>()) ?? { pendingorders: 0 };
+    const { totalproducts: totalProducts } = (await db.prepare(`SELECT COUNT(*)::int AS totalProducts FROM products WHERE is_active = 1`).get<{ totalproducts: number }>()) ?? { totalproducts: 0 };
 
     const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
-    const { revenueToday } = (db.prepare(
-      `SELECT COALESCE(SUM(total), 0) AS revenueToday FROM orders WHERE payment_status = 'paid' AND created_at LIKE ?`
-    ).get(`${today}%`) as { revenueToday: number } | undefined) ?? { revenueToday: 0 };
+    const { revenuetoday: revenueToday } = (await db.prepare(
+      `SELECT COALESCE(SUM(total), 0)::float AS revenueToday FROM orders WHERE payment_status = 'paid' AND created_at LIKE ?`
+    ).get<{ revenuetoday: number }>(`${today}%`)) ?? { revenuetoday: 0 };
 
-    const { ordersToday } = (db.prepare(
-      `SELECT COUNT(*) AS ordersToday FROM orders WHERE created_at LIKE ?`
-    ).get(`${today}%`) as { ordersToday: number } | undefined) ?? { ordersToday: 0 };
+    const { orderstoday: ordersToday } = (await db.prepare(
+      `SELECT COUNT(*)::int AS ordersToday FROM orders WHERE created_at LIKE ?`
+    ).get<{ orderstoday: number }>(`${today}%`)) ?? { orderstoday: 0 };
 
-    const recentOrders = db.prepare(
+    const recentOrders = await db.prepare(
       `SELECT * FROM orders ORDER BY created_at DESC LIMIT 10`
-    ).all() as unknown as DashboardStats['recentOrders'];
+    ).all<DashboardStats['recentOrders'][number]>();
 
     // Revenue by month — last 6 months
     const revenueByMonth: DashboardStats['revenueByMonth'] = [];
@@ -41,20 +41,20 @@ export async function getDashboardStats(
       const d = new Date();
       d.setMonth(d.getMonth() - i);
       const month = d.toISOString().slice(0, 7); // YYYY-MM
-      const row = db.prepare(
-        `SELECT COALESCE(SUM(total), 0) AS revenue FROM orders WHERE payment_status = 'paid' AND created_at LIKE ?`
-      ).get(`${month}%`) as { revenue: number } | undefined;
+      const row = await db.prepare(
+        `SELECT COALESCE(SUM(total), 0)::float AS revenue FROM orders WHERE payment_status = 'paid' AND created_at LIKE ?`
+      ).get<{ revenue: number }>(`${month}%`);
       revenueByMonth.push({ month, revenue: row?.revenue ?? 0 });
     }
 
     // Orders by category
     const categoryCounts: Record<string, number> = { jewelry: 0, clothing: 0, makeup: 0 };
-    const allItems = db.prepare(`SELECT items FROM orders`).all() as { items: string }[];
+    const allItems = await db.prepare(`SELECT items FROM orders`).all<{ items: string }>();
     for (const row of allItems) {
       try {
         const parsed = JSON.parse(row.items) as Array<{ product_id: string }>;
         for (const item of parsed) {
-          const p = db.prepare('SELECT category FROM products WHERE id = ?').get(item.product_id) as { category: string } | undefined;
+          const p = await db.prepare('SELECT category FROM products WHERE id = ?').get<{ category: string }>(item.product_id);
           if (p?.category) categoryCounts[p.category] = (categoryCounts[p.category] || 0) + 1;
         }
       } catch { /* skip malformed */ }

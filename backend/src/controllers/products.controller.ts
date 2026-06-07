@@ -44,13 +44,13 @@ export async function getAllProducts(
     const allowedSortCols = ['created_at', 'price', 'name', 'stock'];
     const safeSortBy = allowedSortCols.includes(sortBy) ? sortBy : 'created_at';
 
-    const countRow = db.prepare(`SELECT COUNT(*) as total FROM products ${where}`)
-      .get(...params) as { total: number } | undefined;
+    const countRow = await db.prepare(`SELECT COUNT(*)::int as total FROM products ${where}`)
+      .get<{ total: number }>(...params);
     const total = countRow?.total ?? 0;
 
-    const rows = db.prepare(
+    const rows = await db.prepare(
       `SELECT * FROM products ${where} ORDER BY ${safeSortBy} ${sortOrder} LIMIT ? OFFSET ?`
-    ).all(...params, limit, offset) as unknown as Product[];
+    ).all<Product>(...params, limit, offset);
 
     res.json({ success: true, data: rows, total, page, limit, totalPages: Math.ceil(total / limit) });
   } catch (error) {
@@ -68,7 +68,7 @@ export async function getProductById(
 ): Promise<void> {
   try {
     const db = getDb();
-    const row = db.prepare('SELECT * FROM products WHERE id = ?').get(req.params.id) as Product | undefined;
+    const row = await db.prepare('SELECT * FROM products WHERE id = ?').get<Product>(req.params.id);
     if (!row) return next(createError('Product not found', 404));
     res.json({ success: true, data: row });
   } catch (error) {
@@ -86,8 +86,8 @@ export async function createProduct(
 ): Promise<void> {
   try {
     const db = getDb();
-    const { name, description, price, old_price, category, image, alt_image, badge, sizes, shades, stock } =
-      req.body as Partial<Product>;
+    const { name, description, price, old_price, category, image, alt_image, gallery_images, badge, sizes, shades, stock } =
+      req.body as Partial<Product> & { gallery_images?: string | string[] };
 
     if (!name || !description || !price || !category || !image || !alt_image) {
       return next(createError('Missing required fields: name, description, price, category, image, alt_image', 400));
@@ -99,19 +99,23 @@ export async function createProduct(
     const id = uuidv4();
     const now = new Date().toISOString();
 
-    db.prepare(`
-      INSERT INTO products (id, name, description, price, old_price, category, image, alt_image,
+    const galleryImages = gallery_images
+      ? (typeof gallery_images === 'string' ? gallery_images : JSON.stringify(gallery_images))
+      : JSON.stringify([image, alt_image].filter(Boolean));
+
+    await db.prepare(`
+      INSERT INTO products (id, name, description, price, old_price, category, image, alt_image, gallery_images,
         badge, sizes, shades, stock, is_active, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
     `).run(
-      id, name, description, price, old_price ?? null, category, image, alt_image,
+      id, name, description, price, old_price ?? null, category, image, alt_image, galleryImages,
       badge ?? null,
       sizes ? (typeof sizes === 'string' ? sizes : JSON.stringify(sizes)) : null,
       shades ? (typeof shades === 'string' ? shades : JSON.stringify(shades)) : null,
       stock ?? 0, now, now
     );
 
-    const created = db.prepare('SELECT * FROM products WHERE id = ?').get(id) as unknown as Product;
+    const created = await db.prepare('SELECT * FROM products WHERE id = ?').get<Product>(id);
     res.status(201).json({ success: true, message: 'Product created successfully', data: created });
   } catch (error) {
     next(error);
@@ -128,10 +132,10 @@ export async function updateProduct(
 ): Promise<void> {
   try {
     const db = getDb();
-    const existing = db.prepare('SELECT id FROM products WHERE id = ?').get(req.params.id);
+    const existing = await db.prepare('SELECT id FROM products WHERE id = ?').get(req.params.id);
     if (!existing) return next(createError('Product not found', 404));
 
-    const fields = req.body as Partial<Product>;
+    const fields = req.body as Partial<Product> & { gallery_images?: string | string[] };
     const updates: string[] = [];
     const values: (string | number | null)[] = [];
 
@@ -153,21 +157,25 @@ export async function updateProduct(
       updates.push('shades = ?');
       values.push(typeof fields.shades === 'string' ? fields.shades : JSON.stringify(fields.shades));
     }
+    if (fields.gallery_images !== undefined) {
+      updates.push('gallery_images = ?');
+      values.push(typeof fields.gallery_images === 'string' ? fields.gallery_images : JSON.stringify(fields.gallery_images));
+    }
 
     if (updates.length === 0) return next(createError('No valid fields to update', 400));
 
     updates.push('updated_at = ?');
     values.push(new Date().toISOString(), req.params.id);
 
-    db.prepare(`UPDATE products SET ${updates.join(', ')} WHERE id = ?`).run(...values);
-    const updated = db.prepare('SELECT * FROM products WHERE id = ?').get(req.params.id) as unknown as Product;
+    await db.prepare(`UPDATE products SET ${updates.join(', ')} WHERE id = ?`).run(...values);
+    const updated = await db.prepare('SELECT * FROM products WHERE id = ?').get<Product>(req.params.id);
     res.json({ success: true, message: 'Product updated', data: updated });
   } catch (error) {
     next(error);
   }
 }
 
-// ---------------------------------------------------------------------------
+// ============================================================
 // DELETE /api/products/:id  (Admin — soft delete)
 // ---------------------------------------------------------------------------
 export async function deleteProduct(
@@ -177,14 +185,168 @@ export async function deleteProduct(
 ): Promise<void> {
   try {
     const db = getDb();
-    const existing = db.prepare('SELECT id FROM products WHERE id = ?').get(req.params.id);
+    const existing = await db.prepare('SELECT id FROM products WHERE id = ?').get(req.params.id);
     if (!existing) return next(createError('Product not found', 404));
 
-    db.prepare('UPDATE products SET is_active = 0, updated_at = ? WHERE id = ?')
+    await db.prepare('UPDATE products SET is_active = 0, updated_at = ? WHERE id = ?')
       .run(new Date().toISOString(), req.params.id);
 
     res.json({ success: true, message: 'Product deactivated', data: null });
   } catch (error) {
+    next(error);
+  }
+}
+
+import fs from 'fs';
+import path from 'path';
+
+// ---------------------------------------------------------------------------
+// POST /api/products/tryon
+// ---------------------------------------------------------------------------
+export async function tryOnProduct(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { userPhoto, garmentImage, garmentName } = req.body as {
+      userPhoto?: string;
+      garmentImage?: string;
+      garmentName?: string;
+    };
+
+    if (!userPhoto || !garmentImage) {
+      return next(createError('Missing userPhoto or garmentImage', 400));
+    }
+
+    // Decode user base64 photo
+    const base64Data = userPhoto.replace(/^data:image\/\w+;base64,/, "");
+    const humanBuffer = Buffer.from(base64Data, 'base64');
+
+    // Read garment image buffer
+    let garmentBuffer: Buffer;
+    if (garmentImage.startsWith('http://') || garmentImage.startsWith('https://')) {
+      const gRes = await fetch(garmentImage);
+      garmentBuffer = Buffer.from(await gRes.arrayBuffer());
+    } else {
+      const localPath = path.join(process.cwd(), '..', 'frontend', 'public', garmentImage);
+      if (fs.existsSync(localPath)) {
+        garmentBuffer = fs.readFileSync(localPath);
+      } else {
+        // Fallback to fetch from local storefront
+        const gRes = await fetch(`http://localhost:3000${garmentImage}`);
+        garmentBuffer = Buffer.from(await gRes.arrayBuffer());
+      }
+    }
+
+    const HF_TOKEN = process.env.HF_TOKEN;
+    if (!HF_TOKEN) {
+      return next(createError('HF_TOKEN is not configured for AI try-on uploads', 500));
+    }
+
+    // Step 1: Upload human image
+    const formHuman = new FormData();
+    formHuman.append('files', new Blob([humanBuffer]), 'human.png');
+    const uploadHumanRes = await fetch('https://yisol-idm-vton.hf.space/upload', {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${HF_TOKEN}` },
+      body: formHuman
+    });
+
+    if (!uploadHumanRes.ok) {
+      throw new Error(`Failed to upload human photo: ${uploadHumanRes.statusText}`);
+    }
+    const humanPaths = await uploadHumanRes.json() as string[];
+    const humanPathUrl = humanPaths[0];
+
+    // Step 2: Upload garment image
+    const formGarment = new FormData();
+    formGarment.append('files', new Blob([garmentBuffer]), 'garment.png');
+    const uploadGarmentRes = await fetch('https://yisol-idm-vton.hf.space/upload', {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${HF_TOKEN}` },
+      body: formGarment
+    });
+
+    if (!uploadGarmentRes.ok) {
+      throw new Error(`Failed to upload garment image: ${uploadGarmentRes.statusText}`);
+    }
+    const garmentPaths = await uploadGarmentRes.json() as string[];
+    const garmentPathUrl = garmentPaths[0];
+
+    // Step 3: Trigger predict job
+    const payload = {
+      data: [
+        {
+          background: {
+            path: humanPathUrl,
+            meta: { _type: "gradio.FileData" }
+          },
+          layers: [],
+          composite: null
+        },
+        {
+          path: garmentPathUrl,
+          meta: { _type: "gradio.FileData" }
+        },
+        garmentName || "a high quality photo of a dress",
+        true,
+        false,
+        30,
+        42
+      ]
+    };
+
+    const predictRes = await fetch('https://yisol-idm-vton.hf.space/call/tryon', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${HF_TOKEN}`
+      },
+      body: JSON.stringify(payload)
+    });
+
+    if (!predictRes.ok) {
+      throw new Error(`Failed to start Try-On job: ${predictRes.statusText}`);
+    }
+
+    const predictData = await predictRes.json() as { event_id: string };
+    const eventId = predictData.event_id;
+
+    // Step 4: Poll status
+    let done = false;
+    let attempts = 0;
+    let resultImageUrl = '';
+
+    while (!done && attempts < 40) {
+      attempts++;
+      const statusRes = await fetch(`https://yisol-idm-vton.hf.space/call/tryon/${eventId}`, {
+        headers: { 'Authorization': `Bearer ${HF_TOKEN}` }
+      });
+      const statusText = await statusRes.text();
+
+      if (statusText.includes('event: complete')) {
+        done = true;
+        const lines = statusText.split('\n');
+        const dataLine = lines.find(l => l.startsWith('data: [') || l.startsWith('data: {'));
+        if (dataLine) {
+          const jsonData = JSON.parse(dataLine.replace('data: ', ''));
+          resultImageUrl = jsonData?.[0]?.url || '';
+        }
+      } else if (statusText.includes('event: error') || statusText.includes('Internal Server Error')) {
+        done = true;
+        throw new Error('AI tryon model failed during execution.');
+      } else {
+        await new Promise(resolve => setTimeout(resolve, 3000));
+      }
+    }
+
+    if (!resultImageUrl) {
+      throw new Error('Model finished but no output image URL was received.');
+    }
+
+    res.json({ success: true, imageUrl: resultImageUrl });
+  } catch (error: any) {
     next(error);
   }
 }

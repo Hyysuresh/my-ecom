@@ -1,0 +1,89 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build outputs
+dist/
+**/dist/
+build/
+**/build/
+.next/
+**/.next/
+out/
+**/out/
+
+# Environment and secrets
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+*.pem
+*.key
+*.cert
+
+# Local databases and generated data
+*.sqlite
+*.sqlite3
+database.sqlite
+*.db
+*.db-journal
+
+# User uploads and local media generated during testing
+uploads/
+**/uploads/
+frontend/public/uploads/
+admin/public/uploads/
+backend/uploads/
+
+# Logs and runtime files
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Test scratch files
+scratch_*.js
+scratch_*.ts
+**/scratch_*.js
+**/scratch_*.ts
+
+# Coverage and reports
+coverage/
+**/coverage/
+.nyc_output/
+k6-results/
+load-test-results/
+
+# Tool caches
+.turbo/
+.cache/
+.parcel-cache/
+.eslintcache
+*.tsbuildinfo
+next-env.d.ts
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Deployment local state
+.vercel/
+.netlify/
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Python helper caches
+__pycache__/
+*.py[cod]

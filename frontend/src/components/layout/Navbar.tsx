@@ -7,6 +7,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useCartStore } from '@/store/cart';
 import { useTryOnStore } from '@/store/tryon';
+import { useAuthStore } from '@/store/auth';
 
 // Desktop category menu configurations matching user preferences
 const WOMEN_MEGA_COLUMNS: Record<string, Array<{ label: string; href: string; highlight?: boolean }>> = {
@@ -90,79 +91,60 @@ const LINGERIE_SUBCATEGORIES = [
 ];
 
 export default function Navbar() {
-  const [scrolled, setScrolled]     = useState(false);
-  const [hovered, setHovered]       = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mounted, setMounted]       = useState(false);
 
   const { totalItems, toggleCart, openCart } = useCartStore();
   const { openTryOn } = useTryOnStore();
+  const { account } = useAuthStore();
 
   const count = mounted ? totalItems() : 0;
 
   useEffect(() => {
     setMounted(true);
-    const onScroll = () => setScrolled(window.scrollY > 40);
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
   }, []);
-
-  const isSolid = scrolled || hovered;
 
   return (
     <>
-      {/* Nykaa style Two-Row Header */}
+      {/* Myntra style Solid Header */}
       <header
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
-        className="fixed top-0 left-0 w-full z-50 transition-all duration-300 border-b flex flex-col"
-        style={{
-          background: isSolid
-            ? '#FFFFFF'
-            : 'linear-gradient(to bottom, rgba(0,0,0,0.5) 0%, rgba(0,0,0,0.15) 60%, transparent 100%)',
-          borderColor: isSolid ? '#EAE4DC' : 'transparent',
-          boxShadow: isSolid ? '0 4px 12px rgba(0,0,0,0.05)' : 'none',
-        }}
+        className="fixed top-0 left-0 w-full z-50 transition-all duration-300 border-b flex flex-col bg-white border-[#EAE4DC] shadow-[0_4px_12px_rgba(0,0,0,0.05)]"
       >
         {/* ROW 1: Logo & Segments (left), Search (center), Actions (right) */}
-        <div className="container-custom flex items-center justify-between h-14 md:h-15 gap-5">
+        <div className="w-full max-w-[1300px] mx-auto px-4 md:px-8 lg:px-12 flex items-center justify-between h-14 md:h-16 gap-6 lg:gap-8">
 
           {/* Left Block: Logo & Brand segments */}
-          <div className="flex items-center gap-6 xl:gap-8 h-full self-stretch">
+          <div className="flex items-center gap-6 xl:gap-8 h-full shrink-0">
             {/* Logo */}
             <Link href="/" className="flex items-center shrink-0 h-full">
               <img
                 src="/logo.png"
                 alt="Surmuk Logo"
-                className={`w-auto object-contain transition-all duration-300 ${
-                  !isSolid ? 'brightness-0 invert' : ''
-                }`}
-                style={{ height: '45px' }}
+                className="w-auto object-contain transition-all duration-300"
+                style={{ height: '100px' }}
               />
             </Link>
 
-            {/* Desktop Brand Segments (Nykaa style: Women, Jewellery, Cosmetics, Lingerie) */}
-            <nav className="hidden xl:flex items-center gap-5 border-l border-neutral-300/40 pl-6 h-full self-stretch">
+            {/* Desktop Brand Segments (Myntra style: Women, Jewellery, Cosmetics, Lingerie) */}
+            <nav className="hidden xl:flex items-center gap-10  border-neutral-300/40 pl-10 h-full self-stretch">
               
               {/* Women link with Hover Dropdown */}
               <div className="relative group h-full flex items-center">
                 <Link
                   href="/shop"
-                  className={`text-[11px] font-extrabold tracking-wider hover:text-[#C41030] transition-colors uppercase h-full flex items-center gap-1 cursor-pointer ${
-                    isSolid ? 'text-neutral-800' : 'text-white'
-                  }`}
+                  className="text-[12px] font-extrabold tracking-widest hover:text-[#C41030] transition-colors uppercase h-full flex items-center gap-1.5 cursor-pointer text-neutral-800"
                 >
                   Women <span className="text-[8px] opacity-70">▼</span>
                 </Link>
 
                 {/* Hover Dropdown Panel - Horizontal Categories Row */}
                 <div
-                  className="fixed left-0 right-0 top-14 md:top-16 hidden group-hover:flex bg-white border-b border-[#EAE4DC] shadow-md h-11 items-center justify-center gap-7 z-50 animate-fadeIn"
+                  className="fixed left-0 right-0 top-14 md:top-16 hidden group-hover:flex bg-white border-b border-[#EAE4DC] shadow-md h-11 items-center justify-center gap-7 z-50 animate-fade-in"
                   style={{ borderTop: '2px solid #C41030' }}
                 >
                   {Object.keys(WOMEN_MEGA_COLUMNS).map((dept) => (
                     <div key={dept} className="relative group/sub h-full flex items-center">
-                      <span className="text-[10px] font-bold tracking-wider uppercase cursor-pointer hover:text-[#C41030] flex items-center gap-1 font-sans text-neutral-700">
+                      <span className="text-[12px] font-bold tracking-wider uppercase cursor-pointer hover:text-[#C41030] flex items-center gap-1 font-sans text-neutral-700">
                         {dept} <span className="text-[8px] opacity-70">▼</span>
                       </span>
 
@@ -196,9 +178,7 @@ export default function Navbar() {
               <div className="relative group/jewel h-full flex items-center">
                 <Link
                   href="/shop?category=jewelry"
-                  className={`text-[11px] font-extrabold tracking-wider hover:text-[#C41030] transition-colors uppercase h-full flex items-center gap-1 cursor-pointer ${
-                    isSolid ? 'text-neutral-800' : 'text-white'
-                  }`}
+                  className="text-[12px] font-extrabold tracking-widest hover:text-[#C41030] transition-colors uppercase h-full flex items-center gap-1.5 cursor-pointer text-neutral-800"
                 >
                   Jewellery <span className="text-[8px] opacity-70">▼</span>
                 </Link>
@@ -224,9 +204,7 @@ export default function Navbar() {
               {/* Beauty Link (Simple) */}
               <Link
                 href="/shop?category=makeup"
-                className={`text-[11px] font-extrabold tracking-wider hover:text-[#C41030] transition-colors uppercase h-full flex items-center ${
-                  isSolid ? 'text-neutral-800' : 'text-white'
-                }`}
+                className="text-[12px] font-extrabold tracking-widest hover:text-[#C41030] transition-colors uppercase h-full flex items-center text-neutral-800"
               >
                 Beauty
               </Link>
@@ -235,9 +213,7 @@ export default function Navbar() {
               <div className="relative group/lingerie h-full flex items-center">
                 <Link
                   href="/shop?category=clothing"
-                  className={`text-[11px] font-extrabold tracking-wider hover:text-[#C41030] transition-colors uppercase h-full flex items-center gap-1 cursor-pointer ${
-                    isSolid ? 'text-neutral-800' : 'text-white'
-                  }`}
+                  className="text-[12px] font-extrabold tracking-widest hover:text-[#C41030] transition-colors uppercase h-full flex items-center gap-1.5 cursor-pointer text-neutral-800"
                 >
                   Lingerie <span className="text-[8px] opacity-70">▼</span>
                 </Link>
@@ -262,62 +238,110 @@ export default function Navbar() {
             </nav>
           </div>
 
-          {/* Center-Right Block: Search bar (Nykaa layout) */}
-          <div className="hidden md:flex items-center flex-1 max-w-[280px] relative">
+          {/* Center-Right Block: Search bar (Myntra layout) */}
+          <div className="hidden md:flex items-center flex-1 max-w-[400px] relative">
             <span
-              className={`absolute text-xs pointer-events-none ${isSolid ? 'text-neutral-400' : 'text-white/60'}`}
+              className="absolute text-xs pointer-events-none text-neutral-400"
               style={{ left: '12px', top: '50%', transform: 'translateY(-50%)' }}
             >
               🔍
             </span>
             <input
               type="text"
-              placeholder="Search for products, styles, brands..."
-              className={`w-full text-xs py-2.5 pr-4 rounded border border-transparent focus:border-neutral-300 outline-none transition-all ${
-                isSolid
-                  ? 'bg-[#F3F3F3] text-neutral-800 focus:bg-white'
-                  : 'bg-white/10 text-white placeholder-white/60 focus:bg-white/20'
-              }`}
-              style={{ paddingLeft: '2.3rem' }}
+              placeholder="Search for products, brands and more…"
+              className="w-full text-xs py-3.5 pr-4 rounded border border-transparent focus:border-neutral-300 outline-none transition-all bg-[#F3F3F3] text-neutral-800 focus:bg-white"
+              // style={{ paddingLeft: '2.3rem' }}
+              style={{ paddingLeft: '2.3rem', height: '42px' }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
-                  window.location.href = `/shop?search=${(e.currentTarget as HTMLInputElement).value}`;
+                  window.location.href = `/shop?search=${encodeURIComponent((e.currentTarget as HTMLInputElement).value.trim())}`;
                 }
               }}
             />
           </div>
 
           {/* Right Block: Action Icons */}
-          <div className={`flex items-center gap-5 shrink-0 text-xs font-bold ${isSolid ? 'text-neutral-700' : 'text-white'}`}>
-            <Link href="/shop" className="hidden sm:flex items-center gap-1 hover:text-[#C41030] transition-colors">
-              👤 Account
-            </Link>
-            <Link href="/shop" className="hidden sm:flex items-center gap-1 hover:text-[#C41030] transition-colors">
-              ♡ Wishlist
-            </Link>
-
-            {/* Cart Button */}
-            <button
-              id="cart-toggle-btn"
-              onClick={toggleCart}
-              aria-label="Open cart"
-              className="relative p-1 hover:text-[#C41030] transition-colors flex items-center gap-1 cursor-pointer font-bold"
-            >
-              👜 Cart
-              {count > 0 && (
-                <span
-                  className="absolute -top-1 -right-2 w-3.5 h-3.5 flex items-center justify-center rounded-full bg-[#C41030] text-white font-bold"
-                  style={{ fontSize: '0.55rem' }}
+          <div className="flex items-center gap-5 md:gap-7 shrink-0 text-neutral-700">
+            <div className="flex items-center gap-5 md:gap-7 mr-4 md:mr-10 xl:mr-20">
+              {/* Profile */}
+              <Link
+                href={account ? '/profile' : '/login'}
+                className="hidden sm:flex flex-col items-center justify-center hover:text-[#C41030] transition-colors cursor-pointer group"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  className="w-5 h-5 stroke-current text-neutral-700 group-hover:text-[#C41030] transition-colors"
+                  fill="none"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                 >
-                  {count}
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+                <span className="text-[10px] font-bold mt-1 text-neutral-800 group-hover:text-[#C41030] transition-colors tracking-wide">
+                  {account ? 'Profile' : 'Login'}
                 </span>
-              )}
-            </button>
+              </Link>
+
+              {/* Wishlist */}
+              <Link
+                href="/shop"
+                className="hidden sm:flex flex-col items-center justify-center hover:text-[#C41030] transition-colors cursor-pointer group"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  className="w-5 h-5 stroke-current text-neutral-700 group-hover:text-[#C41030] transition-colors"
+                  fill="none"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                </svg>
+                <span className="text-[10px] font-bold mt-1 text-neutral-800 group-hover:text-[#C41030] transition-colors tracking-wide">
+                  Wishlist
+                </span>
+              </Link>
+
+              {/* Cart Button */}
+              <button
+                id="cart-toggle-btn"
+                onClick={toggleCart}
+                aria-label="Open cart"
+                className="pressable relative flex flex-col items-center justify-center hover:text-[#C41030] transition-colors cursor-pointer group"
+              >
+                <div className="relative">
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="w-5 h-5 stroke-current text-neutral-700 group-hover:text-[#C41030] transition-colors"
+                    fill="none"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                >
+                    <path d="M6 8h12a1 1 0 0 1 1 1v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9a1 1 0 0 1 1-1z" />
+                    <path d="M9 8V6a3 3 0 0 1 6 0v2" />
+                  </svg>
+                  {count > 0 && (
+                    <span
+                      className="absolute -top-1 -right-1.5 w-3.5 h-3.5 flex items-center justify-center rounded-full bg-[#C41030] text-white font-bold"
+                      style={{ fontSize: '0.55rem' }}
+                    >
+                      {count}
+                    </span>
+                  )}
+                </div>
+                <span className="text-[10px] font-bold mt-1 text-neutral-800 group-hover:text-[#C41030] transition-colors tracking-wide">
+                  Bag
+                </span>
+              </button>
+            </div>
 
             {/* Mobile Menu Button */}
             <button
               id="mobile-menu-btn"
-              className="xl:hidden p-1 text-lg font-bold"
+              className="pressable xl:hidden p-1 text-lg font-bold"
               onClick={() => setMobileOpen(!mobileOpen)}
               aria-label="Toggle mobile menu"
             >
@@ -342,6 +366,7 @@ export default function Navbar() {
                 { label: "Beauty", href: '/shop?category=makeup' },
                 { label: "Lingerie", href: '/shop?category=clothing' },
                 { label: "Other", href: '/shop' },
+                { label: account ? "My Profile" : "Login / Sign Up", href: account ? '/profile' : '/login' },
               ].map((link) => (
                 <Link
                   key={link.label}
@@ -355,14 +380,14 @@ export default function Navbar() {
 
               <button
                 onClick={() => { setMobileOpen(false); openTryOn(); }}
-                className="w-full text-center py-2.5 bg-neutral-100 hover:bg-neutral-200 text-neutral-800 text-xs font-bold rounded"
+                className="pressable w-full text-center py-2.5 bg-neutral-100 hover:bg-neutral-200 text-neutral-800 text-xs font-bold rounded"
               >
                 📷 Virtual Dressing Mirror
               </button>
 
               <button
                 onClick={() => { setMobileOpen(false); openCart(); }}
-                className="w-full text-center py-2.5 bg-[#C41030] hover:bg-[#a80e28] text-white text-xs font-bold rounded"
+                className="pressable w-full text-center py-2.5 bg-[#C41030] hover:bg-[#a80e28] text-white text-xs font-bold rounded"
               >
                 View Cart ({count} items)
               </button>

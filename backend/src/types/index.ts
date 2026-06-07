@@ -12,6 +12,7 @@ export interface Product {
   category: 'jewelry' | 'clothing' | 'makeup';
   image: string;
   alt_image: string;
+  gallery_images?: string | null;
   badge: string | null;
   sizes: string | null;        // JSON stringified array
   shades: string | null;       // JSON stringified array
@@ -81,4 +82,19 @@ export interface DashboardStats {
   recentOrders: Order[];
   revenueByMonth: { month: string; revenue: number }[];
   ordersByCategory: { category: string; count: number }[];
+}
+
+export type AccountRole = 'customer' | 'admin';
+export type AuthProvider = 'manual' | 'google';
+
+export interface Account {
+  id: string;
+  role: AccountRole;
+  name: string;
+  email: string;
+  phone: string | null;
+  avatar: string | null;
+  provider: AuthProvider;
+  created_at: string;
+  updated_at: string;
 }

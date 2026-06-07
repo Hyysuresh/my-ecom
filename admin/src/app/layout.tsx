@@ -1,213 +1,135 @@
 'use client';
-// ============================================================
-// app/layout.tsx  —  Surmuk Admin Dashboard Root Layout
-// Full sidebar navigation with active link detection.
-// ============================================================
 
-import type { Metadata } from 'next';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import './globals.css';
+import { AdminSession, readAdminSession } from '@/lib/authSession';
 
-const NAV_ITEMS = [
+const NAV_GROUPS = [
   {
-    href: '/',
-    label: 'Dashboard',
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="3" y="3" width="7" height="9" rx="1" />
-        <rect x="14" y="3" width="7" height="5" rx="1" />
-        <rect x="14" y="12" width="7" height="9" rx="1" />
-        <rect x="3" y="16" width="7" height="5" rx="1" />
-      </svg>
-    ),
+    title: '',
+    items: [{ href: '/', label: 'Overview', icon: 'ST' }],
   },
   {
-    href: '/products',
-    label: 'Products',
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z" />
-        <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
-        <line x1="12" y1="22.08" x2="12" y2="12" />
-      </svg>
-    ),
+    title: 'Business Ops',
+    items: [
+      { href: '/orders', label: 'Order Hub', icon: 'OR' },
+      { href: '/returns', label: 'Returns/RTO', icon: 'RT' },
+      { href: '/pricing', label: 'Price Desk', icon: 'PR' },
+      { href: '/claims', label: 'Claims', icon: 'CL' },
+      { href: '/products', label: 'Inventory', icon: 'IN' },
+      { href: '/catalog-upload', label: 'Listing Studio', icon: 'LS' },
+      { href: '/catalog-upload', label: 'Media Library', icon: 'ML' },
+      { href: '/quality', label: 'Quality Score', icon: 'QS' },
+      { href: '/payments', label: 'Payouts', icon: 'PY' },
+      { href: '/warehouse', label: 'Warehouse', icon: 'WH' },
+    ],
   },
   {
-    href: '/orders',
-    label: 'Orders',
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z" />
-        <line x1="3" y1="6" x2="21" y2="6" />
-        <path d="M16 10a4 4 0 01-8 0" />
-      </svg>
-    ),
+    title: 'Growth Channels',
+    items: [
+      { href: '/marketing', label: 'Creator Deals', icon: 'CD' },
+      { href: '/ads', label: 'Ads Console', icon: 'AD' },
+    ],
   },
 ];
 
-function Sidebar() {
+function SellerSidebar({ session }: { session: AdminSession | null }) {
   const pathname = usePathname();
+  const sellerName = session?.account?.name || 'SurMuk';
 
   return (
-    <aside
-      style={{
-        width: '240px',
-        minHeight: '100vh',
-        background: 'var(--bg-sidebar)',
-        borderRight: '1px solid rgba(255,255,255,0.06)',
-        display: 'flex',
-        flexDirection: 'column',
-        flexShrink: 0,
-        position: 'sticky',
-        top: 0,
-        height: '100vh',
-        overflowY: 'auto',
-      }}
-    >
-      {/* Logo */}
-      <div
-        style={{
-          padding: '1.75rem 1.25rem 1.5rem',
-          borderBottom: '1px solid rgba(255,255,255,0.06)',
-        }}
-      >
-        <div
-          style={{
-            fontFamily: "'Outfit', sans-serif",
-            fontWeight: 800,
-            fontSize: '1.1rem',
-            letterSpacing: '0.12em',
-            color: '#E6EDF3',
-          }}
-        >
-          SURMUK
+    <aside style={{ width: 264, height: '100vh', background: '#111827', color: '#fff', position: 'sticky', top: 0, overflowY: 'auto', flexShrink: 0 }}>
+      <div style={{ height: 82, display: 'flex', alignItems: 'center', gap: 12, padding: '0 18px', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
+        <div style={{ width: 38, height: 38, borderRadius: 10, background: '#0f766e', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 900, fontSize: 13 }}>SM</div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <p style={{ fontWeight: 900, fontSize: 16, lineHeight: 1.1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sellerName}</p>
+          <p style={{ marginTop: 3, fontSize: 11, color: '#a7b0bd' }}>Seller Studio</p>
         </div>
-        <div
-          style={{
-            fontFamily: "'Outfit', sans-serif",
-            fontSize: '0.65rem',
-            color: '#7C3AED',
-            letterSpacing: '0.2em',
-            textTransform: 'uppercase',
-            marginTop: '2px',
-          }}
-        >
-          Admin Panel
-        </div>
+        <span style={{ color: '#c8ced6', fontSize: 18 }}>v</span>
       </div>
 
-      {/* Navigation */}
-      <nav style={{ padding: '1rem 0.875rem', flex: 1 }}>
-        <p
-          style={{
-            fontFamily: "'Outfit', sans-serif",
-            fontSize: '0.62rem',
-            color: '#6E7681',
-            letterSpacing: '0.15em',
-            textTransform: 'uppercase',
-            marginBottom: '0.75rem',
-            paddingLeft: '0.5rem',
-          }}
-        >
-          Main Menu
-        </p>
-        <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-          {NAV_ITEMS.map((item) => {
-            const isActive = item.href === '/'
-              ? pathname === '/'
-              : pathname.startsWith(item.href);
-            return (
-              <li key={item.href}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', borderBottom: '1px solid rgba(255,255,255,0.12)' }}>
+        {['Alerts', 'Help Desk'].map((item) => (
+          <button key={item} style={{ height: 46, background: 'transparent', color: '#d6dbe2', border: 0, borderRight: '1px solid rgba(255,255,255,0.12)', fontSize: 13, fontWeight: 700 }}>
+            {item}
+          </button>
+        ))}
+      </div>
+
+      <nav style={{ padding: '14px 0 28px' }}>
+        {NAV_GROUPS.map((group) => (
+          <div key={group.title || 'top'} style={{ marginBottom: 14 }}>
+            {group.title && (
+              <p style={{ color: '#9ca3af', fontSize: 12, padding: '10px 18px 8px' }}>{group.title}</p>
+            )}
+            {group.items.map((item) => {
+              const active = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
+              return (
                 <Link
+                  key={`${group.title}-${item.label}`}
                   href={item.href}
-                  className={`nav-link ${isActive ? 'active' : ''}`}
-                  style={{ textDecoration: 'none' }}
+                  style={{
+                    height: 42,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 11,
+                    padding: '0 18px',
+                    color: '#eef2f7',
+                    background: active ? '#263241' : 'transparent',
+                    borderLeft: active ? '4px solid #0f766e' : '4px solid transparent',
+                    textDecoration: 'none',
+                    fontSize: 14,
+                    fontWeight: 800,
+                  }}
                 >
-                  {item.icon}
+                  <span style={{ width: 24, height: 24, borderRadius: 6, background: active ? '#0f766e' : 'rgba(255,255,255,0.08)', display: 'grid', placeItems: 'center', fontSize: 10, fontWeight: 900 }}>{item.icon}</span>
                   <span>{item.label}</span>
+                  {item.label === 'Price Desk' && <span style={{ marginLeft: 'auto' }}>v</span>}
                 </Link>
-              </li>
-            );
-          })}
-        </ul>
+              );
+            })}
+          </div>
+        ))}
       </nav>
-
-      {/* Footer */}
-      <div
-        style={{
-          padding: '1rem 1.25rem',
-          borderTop: '1px solid rgba(255,255,255,0.06)',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <div
-            style={{
-              width: '32px',
-              height: '32px',
-              borderRadius: '50%',
-              background: 'linear-gradient(135deg, #5B21B6, #7C3AED)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '0.75rem',
-              fontWeight: 700,
-              color: '#fff',
-              flexShrink: 0,
-            }}
-          >
-            A
-          </div>
-          <div>
-            <p style={{ fontFamily: "'Outfit', sans-serif", fontSize: '0.8rem', fontWeight: 600, color: '#E6EDF3' }}>
-              Admin
-            </p>
-            <p style={{ fontFamily: "'Outfit', sans-serif", fontSize: '0.68rem', color: '#6E7681' }}>
-              admin@surmuk.in
-            </p>
-          </div>
-        </div>
-        <a
-          href="http://localhost:3000"
-          target="_blank"
-          rel="noopener noreferrer"
-          style={{
-            display: 'block',
-            marginTop: '0.75rem',
-            fontFamily: "'Outfit', sans-serif",
-            fontSize: '0.72rem',
-            color: '#7C3AED',
-            textDecoration: 'none',
-          }}
-        >
-          ↗ View Storefront
-        </a>
-      </div>
     </aside>
   );
 }
 
 export default function AdminRootLayout({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const isAuthPage = pathname === '/login' || pathname === '/signup';
+  const [checked, setChecked] = useState(false);
+  const [session, setSession] = useState<AdminSession | null>(null);
+
+  useEffect(() => {
+    const currentSession = readAdminSession();
+    setSession(currentSession);
+    if (!currentSession && !isAuthPage) {
+      router.replace('/login');
+      return;
+    }
+    if (currentSession && isAuthPage) {
+      router.replace('/');
+      return;
+    }
+    setChecked(true);
+  }, [isAuthPage, router]);
+
   return (
     <html lang="en">
       <head>
-        <title>Surmuk Admin Dashboard</title>
-        <meta name="description" content="Surmuk Admin — Manage products, orders, and analytics." />
+        <title>Surmuk Seller Dashboard</title>
+        <meta name="description" content="Surmuk seller dashboard for catalog, orders, inventory, returns, and payments." />
         <meta name="robots" content="noindex, nofollow" />
       </head>
-      <body>
-        <div style={{ display: 'flex', minHeight: '100vh' }}>
-          <Sidebar />
-          <main
-            style={{
-              flex: 1,
-              minWidth: 0,
-              padding: '2rem',
-              background: 'var(--bg-primary)',
-              overflowX: 'hidden',
-            }}
-          >
-            {children}
+      <body style={{ background: '#eef2f8' }}>
+        <div style={{ display: 'flex', minHeight: '100vh', background: '#eef2f8' }}>
+          {!isAuthPage && checked && <SellerSidebar session={session} />}
+          <main style={{ flex: 1, minWidth: 0, background: isAuthPage ? '#0D1117' : '#eef2f8', overflowX: 'hidden' }}>
+            {checked || isAuthPage ? children : null}
           </main>
         </div>
       </body>

@@ -6,6 +6,7 @@ const nextConfig = {
     ],
     unoptimized: true, // allow local file paths in /public
   },
+  allowedDevOrigins: ['172.20.64.1', 'localhost:3000'],
   async rewrites() {
     return [
       {

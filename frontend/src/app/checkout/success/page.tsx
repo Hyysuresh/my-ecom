@@ -1,146 +1,290 @@
 'use client';
-// ============================================================
-// app/checkout/success/page.tsx  —  Surmuk Storefront
-//
-// Success page redesigned in Alabaster luxury layout.
-// Displays order IDs, status banners, and designer contact info.
-// ============================================================
 
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { Suspense, useEffect, useState } from 'react';
+
+const detailLabelStyle = {
+  color: '#7C736A',
+  fontSize: 12,
+  fontWeight: 700,
+  letterSpacing: '0.04em',
+  textTransform: 'uppercase' as const,
+};
+
+const detailValueStyle = {
+  color: '#17120F',
+  fontSize: 14,
+  fontWeight: 900,
+  textAlign: 'right' as const,
+};
 
 function SuccessContent() {
-  const params       = useSearchParams();
-  const orderId      = params.get('orderId') || 'N/A';
-  const payStatus    = params.get('paymentStatus') || 'pending';
-  const txRef        = params.get('transactionRef');
+  const params = useSearchParams();
+  const orderId = params.get('orderId') || 'N/A';
+  const payStatus = params.get('paymentStatus') || 'pending';
+  const paymentMethod = params.get('paymentMethod') || (payStatus === 'pending' ? 'cod' : 'online');
+  const txRef = params.get('transactionRef');
+  const isCod = paymentMethod === 'cod';
   const [show, setShow] = useState(false);
 
   useEffect(() => {
-    const timer = setTimeout(() => setShow(true), 80);
-    return () => clearTimeout(timer);
+    const timer = window.setTimeout(() => setShow(true), 80);
+    return () => window.clearTimeout(timer);
   }, []);
 
-  return (
-    <div className="min-h-[80vh] flex flex-col items-center justify-center px-4 py-16 bg-[#FAF9F5] relative overflow-hidden">
-      
-      {/* Subtle gold decoration background */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] rounded-full bg-[#F5F2EB]/50 -z-10 pointer-events-none" />
+  const orderCode = useMemo(() => {
+    if (!orderId || orderId === 'N/A') return 'N/A';
+    return `#${orderId.slice(0, 8).toUpperCase()}`;
+  }, [orderId]);
 
-      {/* Main card panel */}
+  const steps = [
+    { title: 'Order placed', text: isCod ? 'COD request confirmed' : 'Payment confirmed', active: true },
+    { title: 'Seller packing', text: 'Invoice and package prep', active: true },
+    { title: 'Courier pickup', text: 'Tracking starts soon', active: false },
+    { title: 'Delivery', text: 'Expected in 5-7 days', active: false },
+  ];
+
+  const detailRows = [
+    { label: 'Order ID', value: orderCode },
+    { label: 'Payment Method', value: isCod ? 'Cash on Delivery' : 'Online Payment' },
+    { label: 'Payment Status', value: isCod ? 'Pay on delivery' : payStatus },
+    { label: 'Estimated Delivery', value: '5-7 business days' },
+  ];
+
+  if (txRef) detailRows.splice(3, 0, { label: 'Transaction Ref', value: txRef });
+
+  return (
+    <main
+      style={{
+        minHeight: 'calc(100vh - 72px)',
+        background: '#F7F2EC',
+        padding: '42px 16px 80px',
+      }}
+    >
       <div
-        className="relative z-10 bg-white border border-[#EAE4DC] p-8 md:p-12 w-full max-w-lg text-center shadow-md"
         style={{
+          maxWidth: 1120,
+          margin: '0 auto',
           opacity: show ? 1 : 0,
-          transform: show ? 'translateY(0) scale(1)' : 'translateY(24px) scale(0.97)',
-          transition: 'opacity 0.5s ease, transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94)',
+          transform: show ? 'translateY(0)' : 'translateY(18px)',
+          transition: 'opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)',
         }}
       >
-        {/* Animated luxury checkmark */}
-        <div className="flex justify-center mb-6">
-          <svg width="80" height="80" viewBox="0 0 100 100">
-            <circle
-              cx="50" cy="50" r="45"
-              fill="none"
-              stroke="var(--gold)"
-              strokeWidth="2.5"
-              strokeDasharray="283"
-              strokeDashoffset={show ? '0' : '283'}
-              style={{ transition: 'stroke-dashoffset 0.8s ease 0.1s' }}
-            />
-            <polyline
-              points="30,52 44,66 70,36"
-              fill="none"
-              stroke="var(--burgundy)"
-              strokeWidth="3.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeDasharray="60"
-              strokeDashoffset={show ? '0' : '60'}
-              style={{ transition: 'stroke-dashoffset 0.5s ease 0.6s' }}
-            />
-          </svg>
-        </div>
+        <section
+          style={{
+            overflow: 'hidden',
+            border: '1px solid #E8DCCF',
+            borderRadius: 14,
+            background: '#FFFFFF',
+            boxShadow: '0 18px 48px rgba(45, 30, 19, 0.10)',
+          }}
+        >
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+              gap: 30,
+              padding: 'clamp(22px, 4vw, 46px)',
+              alignItems: 'center',
+            }}
+          >
+            <div>
+              <div
+                style={{
+                  width: 64,
+                  height: 64,
+                  display: 'grid',
+                  placeItems: 'center',
+                  borderRadius: '50%',
+                  background: '#F8EDE5',
+                  color: '#8A1024',
+                  border: '1px solid #D7B992',
+                  boxShadow: '0 10px 22px rgba(138, 16, 36, 0.12)',
+                }}
+              >
+                <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M20 6 9 17l-5-5" />
+                </svg>
+              </div>
 
-        <h1 className="font-serif text-3xl font-bold mb-3 text-[#1E1B18]">Order Confirmed!</h1>
-        <p className="text-xs text-[#706860] mb-8 leading-relaxed max-w-sm mx-auto">
-          Thank you for shopping with Surmuk. Your transaction is successful, and our Jaipur design team is preparing your package.
-        </p>
+              <p style={{ marginTop: 22, marginBottom: 8, color: '#B78045', fontSize: 12, fontWeight: 900, letterSpacing: '0.14em', textTransform: 'uppercase' }}>
+                Thank you for shopping with Surmuk
+              </p>
+              <h1 style={{ margin: 0, color: '#17120F', fontSize: 'clamp(30px, 4vw, 46px)', lineHeight: 1.05, fontWeight: 950, letterSpacing: 0 }}>
+                {isCod ? 'COD order placed successfully' : 'Order confirmed successfully'}
+              </h1>
+              <p style={{ marginTop: 16, maxWidth: 560, color: '#6F665E', fontSize: 16, lineHeight: 1.7 }}>
+                {isCod
+                  ? 'Your order is confirmed. Please pay the final amount in cash when the courier delivers your package.'
+                  : 'Your payment is confirmed. We are preparing your package and will update tracking details soon.'}
+              </p>
 
-        {/* Order Details Metadata */}
-        <div className="border border-[#EAE4DC] p-4.5 mb-8 text-left space-y-2.5 bg-[#FAF9F5]">
-          <div className="flex justify-between text-xs">
-            <span className="text-[#706860] font-medium">Order Reference Code</span>
-            <span className="font-mono font-bold text-[var(--burgundy)] uppercase">
-              #{orderId.slice(0, 8).toUpperCase()}
-            </span>
-          </div>
-          <div className="flex justify-between text-xs">
-            <span className="text-[#706860] font-medium">Payment status</span>
-            <span
-              className="text-[0.62rem] font-bold uppercase px-2 py-0.5 border"
+              <div
+                style={{
+                  marginTop: 22,
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+                  gap: 12,
+                }}
+              >
+                <div style={{ borderRadius: 10, background: '#FFF7ED', border: '1px solid #FED7AA', padding: 16 }}>
+                  <p style={{ margin: 0, color: '#9A3412', fontSize: 12, fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                    {isCod ? 'Cash to keep ready' : 'Payment status'}
+                  </p>
+                  <p style={{ margin: '8px 0 0', color: '#17120F', fontSize: 18, fontWeight: 950 }}>
+                    {isCod ? 'Pay on delivery' : 'Paid online'}
+                  </p>
+                </div>
+                <div style={{ borderRadius: 10, background: '#F0FDF4', border: '1px solid #BBF7D0', padding: 16 }}>
+                  <p style={{ margin: 0, color: '#15803D', fontSize: 12, fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                    Delivery window
+                  </p>
+                  <p style={{ margin: '8px 0 0', color: '#17120F', fontSize: 18, fontWeight: 950 }}>5-7 business days</p>
+                </div>
+              </div>
+            </div>
+
+            <aside
               style={{
-                background: payStatus === 'paid' ? 'rgba(16,185,129,0.06)' : 'rgba(245,158,11,0.06)',
-                color: payStatus === 'paid' ? '#10B981' : '#F59E0B',
-                borderColor: payStatus === 'paid' ? 'rgba(16,185,129,0.2)' : 'rgba(245,158,11,0.2)',
+                borderRadius: 12,
+                border: '1px solid #E8DCCF',
+                background: '#FBF8F4',
+                padding: 22,
               }}
             >
-              {payStatus}
-            </span>
+              <h2 style={{ margin: '0 0 18px', color: '#17120F', fontSize: 20, fontWeight: 950 }}>Order details</h2>
+              <div style={{ display: 'grid', gap: 14 }}>
+                {detailRows.map((row) => (
+                  <div
+                    key={row.label}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      gap: 18,
+                      paddingBottom: 14,
+                      borderBottom: '1px solid #E8DCCF',
+                    }}
+                  >
+                    <span style={detailLabelStyle}>{row.label}</span>
+                    <span style={detailValueStyle}>{row.value}</span>
+                  </div>
+                ))}
+              </div>
+              {isCod && (
+                <div style={{ marginTop: 18, borderRadius: 10, background: '#FFFFFF', border: '1px solid #FED7AA', padding: 14, color: '#9A3412', fontSize: 14, lineHeight: 1.55 }}>
+                  Keep exact cash ready. Delivery partner will collect payment only at doorstep after package handover.
+                </div>
+              )}
+            </aside>
           </div>
-          {txRef && (
-            <div className="flex justify-between text-xs">
-              <span className="text-[#706860] font-medium">Reference Code</span>
-              <span className="font-mono text-[#706860] text-[0.68rem]">{txRef}</span>
+        </section>
+
+        <section
+          style={{
+            marginTop: 18,
+            display: 'grid',
+            gridTemplateColumns: 'minmax(0, 1.6fr) minmax(280px, 0.8fr)',
+            gap: 18,
+          }}
+          className="success-grid"
+        >
+          <div style={{ borderRadius: 14, border: '1px solid #E8DCCF', background: '#FFFFFF', padding: '24px clamp(18px, 3vw, 30px)', boxShadow: '0 12px 30px rgba(45, 30, 19, 0.06)' }}>
+            <h2 style={{ margin: '0 0 20px', color: '#17120F', fontSize: 21, fontWeight: 950 }}>What happens next</h2>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 14 }}>
+              {steps.map((step, index) => (
+                <div key={step.title} style={{ position: 'relative', borderRadius: 12, border: '1px solid #ECE2D8', background: step.active ? '#FFFBF7' : '#FFFFFF', padding: 16 }}>
+                  <div style={{ width: 30, height: 30, display: 'grid', placeItems: 'center', borderRadius: '50%', background: step.active ? '#8A1024' : '#F0E7DF', color: step.active ? '#FFFFFF' : '#7C736A', fontSize: 13, fontWeight: 950 }}>
+                    {index + 1}
+                  </div>
+                  <p style={{ margin: '14px 0 4px', color: '#17120F', fontSize: 14, fontWeight: 950 }}>{step.title}</p>
+                  <p style={{ margin: 0, color: '#7C736A', fontSize: 13, lineHeight: 1.45 }}>{step.text}</p>
+                </div>
+              ))}
             </div>
-          )}
-          <div className="flex justify-between text-xs">
-            <span className="text-[#706860] font-medium">Estimated Delivery</span>
-            <span className="font-bold text-[#1E1B18]">5–7 Business Days</span>
           </div>
-        </div>
 
-        {/* Contact Help Info */}
-        <div className="border border-[#C5A880]/30 p-4 mb-8 text-xs bg-[#F5F2EB] text-[#706860]">
-          <p className="mb-2 font-medium">Questions about sizing or shipping?</p>
-          <a href="tel:7665964295" className="block font-bold text-[var(--burgundy)] text-sm mb-0.5">
-            📞 +91 7665964295
-          </a>
-          <a href="mailto:sureshghasal.devops@gmail.com" className="block text-[#706860] underline">
-            ✉️ sureshghasal.devops@gmail.com
-          </a>
-        </div>
+          <div style={{ borderRadius: 14, border: '1px solid #E8DCCF', background: '#FFFFFF', padding: 24, boxShadow: '0 12px 30px rgba(45, 30, 19, 0.06)' }}>
+            <p style={{ margin: 0, color: '#17120F', fontSize: 19, fontWeight: 950 }}>Need help?</p>
+            <p style={{ margin: '8px 0 18px', color: '#6F665E', fontSize: 14, lineHeight: 1.6 }}>For order changes, delivery questions, or payment help, contact support with your order ID.</p>
+            <a href="tel:7665964295" style={{ display: 'block', color: '#8A1024', fontSize: 16, fontWeight: 950, textDecoration: 'none' }}>+91 7665964295</a>
+            <a href="mailto:sureshghasal.devops@gmail.com" style={{ display: 'block', marginTop: 6, color: '#6F665E', fontSize: 14, textDecoration: 'underline' }}>sureshghasal.devops@gmail.com</a>
+          </div>
+        </section>
 
-        {/* CTA buttons */}
-        <div className="flex flex-col sm:flex-row gap-3">
-          <Link href="/shop" className="flex-1">
-            <button className="btn-gold w-full py-3 text-xs font-bold uppercase tracking-wider">
-              Continue Shopping
-            </button>
+        <div
+          style={{
+            marginTop: 22,
+            display: 'flex',
+            justifyContent: 'center',
+            flexWrap: 'wrap',
+            gap: 12,
+          }}
+        >
+          <Link href="/shop" style={{ textDecoration: 'none' }}>
+            <span
+              style={{
+                display: 'inline-flex',
+                minWidth: 220,
+                justifyContent: 'center',
+                borderRadius: 999,
+                background: '#8A1024',
+                color: '#FFFFFF',
+                padding: '14px 24px',
+                fontSize: 13,
+                fontWeight: 950,
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                boxShadow: '0 10px 20px rgba(138, 16, 36, 0.18)',
+              }}
+            >
+              Continue shopping
+            </span>
           </Link>
-          <button
-            className="btn-outline flex-1 py-3 text-xs font-bold uppercase tracking-wider"
-            onClick={() => alert('Order tracking coming soon! Call us at +91 7665964295 for updates.')}
-          >
-            Track Order
-          </button>
+          <Link href="/profile" style={{ textDecoration: 'none' }}>
+            <span
+              style={{
+                display: 'inline-flex',
+                minWidth: 220,
+                justifyContent: 'center',
+                borderRadius: 999,
+                border: '1px solid #8A1024',
+                background: '#FFFFFF',
+                color: '#8A1024',
+                padding: '13px 24px',
+                fontSize: 13,
+                fontWeight: 950,
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+              }}
+            >
+              View orders
+            </span>
+          </Link>
         </div>
       </div>
 
-    </div>
+      <style jsx>{`
+        @media (max-width: 820px) {
+          .success-grid {
+            grid-template-columns: 1fr !important;
+          }
+        }
+      `}</style>
+    </main>
   );
 }
 
 export default function CheckoutSuccessPage() {
   return (
-    <div className="min-h-screen bg-[#FAF9F5]">
-      <Suspense fallback={
-        <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3">
-          <div className="w-8 h-8 rounded-full border-2 border-transparent border-t-[var(--burgundy)] animate-spin" />
-          <p className="text-xs text-[#706860] font-medium tracking-widest uppercase">Processing Order confirmation…</p>
-        </div>
-      }>
+    <div style={{ minHeight: '100vh', background: '#F7F2EC' }}>
+      <Suspense
+        fallback={
+          <div style={{ minHeight: '60vh', display: 'grid', placeItems: 'center', color: '#7C736A', fontSize: 13, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+            Processing order confirmation...
+          </div>
+        }
+      >
         <SuccessContent />
       </Suspense>
     </div>

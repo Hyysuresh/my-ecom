@@ -11,6 +11,7 @@ export interface Product {
   category: 'jewelry' | 'clothing' | 'makeup';
   image: string;
   alt_image: string;
+  gallery_images?: string | null;
   badge: string | null;
   sizes: string | null;   // JSON string of string[]
   shades: string | null;  // JSON string of Shade[]
@@ -61,6 +62,21 @@ export interface Order {
   payment_status: PaymentStatus;
   order_status: OrderStatus;
   transaction_ref: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type AccountRole = 'customer' | 'admin';
+export type AuthProvider = 'manual' | 'google';
+
+export interface Account {
+  id: string;
+  role: AccountRole;
+  name: string;
+  email: string;
+  phone: string | null;
+  avatar: string | null;
+  provider: AuthProvider;
   created_at: string;
   updated_at: string;
 }
